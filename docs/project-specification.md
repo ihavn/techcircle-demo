@@ -109,7 +109,8 @@ the board, power supply, motor, and enclosure limits are confirmed.
 
 A desk review (2026-12-02) reconciled the schematic
 (`docs/schematics/Barometer Electronics.pdf`) against the X27, TB6612FNG, and
-BME680 datasheets. Results:
+BME680 datasheets. The hardware-facing findings and action checklist are in
+[`docs/hardware-review-findings.md`](./hardware-review-findings.md). Summary:
 
 ### 5.1 Confirmed by documents
 
