@@ -30,12 +30,12 @@ The HAL layer has **no knowledge** of hPa or the barometer dial—only steps and
 
 - `hal_stepper_step(int8_t dir)`: After validating the sequence, execute one
   transition in direction `+1` or `-1` and wait at least `5 ms` before the
-  next transition. Set valid coil inputs before enabling `STBY` (GPIO 33).
+  next transition. Set valid coil inputs before enabling `STBY` (GPIO 32).
   Retain the sequence phase across sleep and resume. Check the actual FreeRTOS
   tick rate: at the current 100 Hz, `pdMS_TO_TICKS(5)` is zero. A delay of two
   ticks provides at least one full tick of margin even when called just before
   a tick; re-evaluate the timing if the tick rate changes.
-- `hal_stepper_sleep()`: Set `STBY` (GPIO 33) and `AIN1/2` and `BIN1/2` to
+- `hal_stepper_sleep()`: Set `STBY` (GPIO 32) and `AIN1/2` and `BIN1/2` to
   `0` to de-energize the motor between readings. This removes powered holding
   torque; verify that the pointer remains in position without it.
 

@@ -13,9 +13,11 @@ hardware access belongs in `components/hal/`.
 
 - **FR-01 (Startup and position reference):**
   After power-up, the firmware shall treat the needle position as unknown until
-  homing succeeds. The proposed homing method is to drive toward the mechanical
-  zero stop, establish the zero position (`960.0 hPa`), then put the driver in
-  standby. The proposed count of 650 steps and direction `-1` are **not
+  homing succeeds. The homing method is to drive toward the mechanical
+  zero stop, establish the zero position (`960.0 hPa`) **at the stop** (product
+  decision 2026-12-02; the X27 datasheet's 5-degree back-off procedure is
+  intentionally not used), then put the driver in standby. The proposed count
+  of 650 steps and direction `-1` are **not
   approved for hardware use until validated** against the exact motor variant,
   drive sequence, coil wiring, safe step rate, stop direction, and dial
   mechanics. The X27 datasheet describes a 315-degree internal stop and
@@ -82,8 +84,16 @@ hardware access belongs in `components/hal/`.
 The initial firmware shall interpret the sensor measurement as raw local
 station pressure; it shall not apply sea-level or altitude compensation.
 Application code shall not add averaging or filtering in the initial version.
-Sensor oversampling and internal filtering must be configured explicitly and
-documented when the BME680 driver is selected.
+
+The selected BME680 driver is the official Bosch BME68x Sensor API (C,
+BSD-3-Clause), wrapped inside `components/hal/` so that no Bosch or ESP-IDF
+headers leak into the application layer. The sensor shall be configured
+explicitly as follows (datasheet weather-monitoring profile): forced mode,
+temperature oversampling x1, pressure oversampling x1, humidity measurement
+skipped, IIR filter off, gas measurement disabled. This is a project
+decision; the BME680 datasheet does not define a weather-monitoring preset
+(its quick-start example is T x2 / P x16 / H x1). Any change to this
+configuration must be recorded here.
 
 The Bosch BME680 datasheet lists pressure absolute accuracy of ±0.6 hPa over
 300–1100 hPa at 0–65 °C. This is a sensor specification, not a guarantee of
@@ -95,11 +105,57 @@ The sensor datasheet operating limits are -40–85 °C and 300–1100 hPa. The
 supported operating environment of the complete assembly remains **TBD** until
 the board, power supply, motor, and enclosure limits are confirmed.
 
-## 5. Hardware Validation Required
+## 5. Hardware Validation Status
 
-Before enabling motor drive, verify the schematic and datasheets for the exact
-motor and driver variants, motor coil-to-H-bridge wiring, supply and logic
-levels, driver input configuration, step sequence and timing, mechanical
-travel, homing method, and pointer retention while the driver is in standby.
-The step count, direction, pressure scale, and step interval in this
-specification are proposals until that validation is recorded.
+A desk review (2026-12-02) reconciled the schematic
+(`docs/schematics/Barometer Electronics.pdf`) against the X27, TB6612FNG, and
+BME680 datasheets. Results:
+
+### 5.1 Confirmed by documents
+
+- GPIO wiring matches the plan for SDA=21, SCL=22, AIN1=25, AIN2=26, BIN1=27,
+  BIN2=14. Motor coil wiring (AO1/AO2 -> coil 1, BO1/BO2 -> coil 2) matches
+  the X27 datasheet polarity convention.
+- BME680: SDO grounded -> I2C address `0x76`; CSB tied high -> I2C mode;
+  100 kHz is well within the supported bus speed; forced-mode single-shot
+  sampling fits the 2 s schedule.
+- TB6612FNG: 3.3 V logic levels and VM = 5 V are within spec; current
+  capability has large margin over the X27 coil current (~17-22 mA derived
+  from 230-290 ohm coils at 5 V). STBY = 0 gives Hi-Z outputs (<= 1 uA) and
+  the internal pull-down keeps the driver in standby during ESP32 boot.
+- The proposed four-state sequence is a valid both-coils-on full-step pattern
+  per the TB6612FNG truth table, and >= 5 ms per transition is safely below
+  the X27 start-stop speed limit (~250 deg/s).
+
+### 5.2 Blocking discrepancies (must be fixed before motor bring-up)
+
+- **HW-01 (PWMA/PWMB floating):** The schematic leaves TB6612FNG PWMA/PWMB
+  unconnected; internal pull-downs force every drive state to short-brake, so
+  the motor can never be driven as drawn. The schematic must tie PWMA/PWMB
+  high (or to GPIOs) before any motor operation.
+- **HW-02 (STBY pin mismatch) — resolved 2026-12-02:** The schematic is
+  correct: STBY = **GPIO32**. The project pin plan has been updated. GPIO33
+  is routed to a 3-pin header (GND/signal/+3.3 V, 4.7 kohm pull-up) reserved
+  for a possible future DS18B20 1-Wire sensor and must not be used for
+  anything else.
+
+### 5.3 Still requires bench validation
+
+- Degrees per transition of the four-state sequence. The X27 datasheet
+  documents only the six-state partial-step mode (1/3 deg); 0.5 deg per
+  four-state transition is a derived figure. The 600-step scale (300 deg) and
+  650-step homing sweep (325 deg vs 315 deg travel) are consistent **only**
+  under that derived figure and remain unapproved until measured.
+- Homing direction toward the internal stop (proposed `-1`) — not derivable
+  from the documents.
+- Unpowered pointer retention in standby (no detent-torque figure exists;
+  gear play is 0.5-1 deg).
+- I2C pull-ups: the schematic has none on SDA/SCL; operation depends on
+  undocumented pull-ups on the CJMCU-680 sensor module. Verify or add them.
+- Minor: C4 on the VM rail is drawn as "0.1nF"; the TB6612FNG application
+  diagram uses 0.1 uF — likely a typo to correct at the next schematic
+  revision.
+
+The step count, direction, pressure scale, and pointer-retention behavior in
+this specification remain proposals until the above items are resolved and
+the measurements recorded here.

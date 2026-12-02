@@ -30,7 +30,8 @@
 - **TB6612FNG Motordriver:**
   - `AIN1` = GPIO 25, `AIN2` = GPIO 26
   - `BIN1` = GPIO 27, `BIN2` = GPIO 14
-  - `STBY` = GPIO 33 (`1` = aktiv, `0` = standby/strømbesparelse)
+  - `STBY` = GPIO 32 (`1` = aktiv, `0` = standby/strømbesparelse)
+- **Reserveret:** GPIO 33 = 3-pins header med 4,7 kΩ pull-up (fremtidig DS18B20 / 1-Wire); må ikke bruges til andet.
 
 ## Test & Kvalitet (Unit Testing)
 - Al domænelogik i `main/` (hPa-til-step skalering, clamping og step-tælling) skal kunne kompileres og testes på host (Windows 11 PC med `gcc`) ved brug af **Unity** test-frameworket og mocks af `hal_bme680.h` og `hal_stepper.h`.
