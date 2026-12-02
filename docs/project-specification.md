@@ -79,15 +79,21 @@ hardware access belongs in `components/hal/`.
 
 ## 4. Measurement and Display Requirements
 
-The following requirements need product decisions before implementation:
+The initial firmware shall interpret the sensor measurement as raw local
+station pressure; it shall not apply sea-level or altitude compensation.
+Application code shall not add averaging or filtering in the initial version.
+Sensor oversampling and internal filtering must be configured explicitly and
+documented when the BME680 driver is selected.
 
-- Pressure meaning: **TBD** — raw local station pressure or altitude-adjusted
-  pressure.
-- Required pressure accuracy and display tolerance: **TBD**.
-- Sensor oversampling, filtering, and averaging: **TBD**.
-- Supported operating environment and pressure range: **TBD**.
+The Bosch BME680 datasheet lists pressure absolute accuracy of ±0.6 hPa over
+300–1100 hPa at 0–65 °C. This is a sensor specification, not a guarantee of
+end-to-end system or dial accuracy. Pressure display tolerance and system
+accuracy remain **TBD** until the motor scale is validated and the assembled
+system is calibrated.
 
-Do not silently choose defaults for these product requirements.
+The sensor datasheet operating limits are -40–85 °C and 300–1100 hPa. The
+supported operating environment of the complete assembly remains **TBD** until
+the board, power supply, motor, and enclosure limits are confirmed.
 
 ## 5. Hardware Validation Required
 
