@@ -5,6 +5,11 @@
 - **Framework:** ESP-IDF v5.x og FreeRTOS (C11).
 - **Udviklingsmiljø:** VS Code med PlatformIO på Windows 11 (PowerShell). Projektet bygges med `pio run`.
 
+## Kravspecifikation
+- Læs altid `docs/project-specification.md`, før du ændrer projektets funktionalitet, domænelogik eller hardwareadfærd.
+- Behandl krav som markeret **pending validation** eller **TBD** som uafklarede. Gæt ikke på værdier eller hardwareadfærd; spørg brugeren, eller undlad at implementere den afhængige funktionalitet, indtil kravet er afklaret.
+- Når et bekræftet krav ændres, skal kravspecifikationen opdateres sammen med den relevante kode og dokumentation.
+
 ## Software-arkitektur (Streng HAL-separation)
 - Projektet skal være skarpt opdelt i et **Applikationslag** (`main/`) og et **Hardware Abstraction Layer** (`components/hal/`).
 - **Applikationslaget** (FreeRTOS tasks, barometer-logik, hPa-til-step beregning) må **ALDRIG** inkludere `driver/gpio.h`, `driver/i2c_master.h` eller kende til konkrete GPIO-numre.
