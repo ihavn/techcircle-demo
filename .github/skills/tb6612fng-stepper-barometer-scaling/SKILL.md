@@ -10,11 +10,13 @@ Always follow this division of responsibility between the HAL and the applicatio
 The schematic identifies an X27.168 motor. The X27 datasheet describes a
 six-position partial-step sequence with 1/3-degree resolution (pages 1 and 6).
 The four-state sequence and step counts below are design proposals, not
-validated X27 operating parameters. Before implementing or energizing the
-motor, verify the actual motor, coil wiring, supply, sequence, step angle,
-direction, timing, dial travel and homing procedure against the hardware and
-datasheets. Do not equate these four-state transitions with the datasheet's
-partial steps without validation.
+validated X27 operating parameters. A supervised, manually controlled
+commissioning test may evaluate unvalidated motion parameters using the X27
+series datasheet as a working assumption. Verify wiring and supplies before
+the test and record observations; do not treat assumed behavior as validated.
+Normal homing and pressure-based movement still require validation. Do not
+equate these four-state transitions with the datasheet's partial steps without
+validation.
 
 ## 1. HAL Layer (`hal_stepper.c`) – Hardware & Step Sequence Only
 The HAL layer has **no knowledge** of hPa or the barometer dial—only steps and GPIO pins.
@@ -28,7 +30,7 @@ The HAL layer has **no knowledge** of hPa or the barometer dial—only steps and
   | **2** | 0 | 1 | 0 | 1 |
   | **3** | 1 | 0 | 0 | 1 |
 
-- `hal_stepper_step(int8_t dir)`: After validating the sequence, execute one
+- `hal_stepper_step(int8_t dir)`: For normal operation, after validating the sequence, execute one
   transition in direction `+1` or `-1` and wait at least `5 ms` before the
   next transition. Set valid coil inputs before enabling `STBY` (GPIO 32).
   Retain the sequence phase across sleep and resume. Check the actual FreeRTOS

@@ -1,20 +1,21 @@
 # ESP32 Analog Barometer Implementation Plan
 
-The repository currently contains an ESP-IDF/PlatformIO heartbeat scaffold,
-requirements, hardware reviews, source schematics, and host-tested pressure
-scaling. It does not yet contain the BME680 or stepper HAL drivers or the
-integrated barometer application.
+The repository contains an ESP-IDF/PlatformIO barometer application, BME680
+HAL, host tests, hardware reviews, and source schematics. Motor commissioning
+and validation remain outstanding.
 
 Work in the stages below. The [project specification](./project-specification.md)
 is the requirements source of truth. Values marked TBD or pending validation
-must not be guessed or enabled on hardware. Host tests can exercise proposed
-motor values with fakes, but do not validate physical movement.
+must not be treated as confirmed or used for normal hardware operation. A
+supervised commissioning test may evaluate unvalidated motor behavior as
+described in the specification; host tests alone do not validate movement.
 
 ## 1. Reconcile documentation
 
 - Keep the version 3 schematic, netlist, review, and specification consistent.
 - Record confirmed decisions separately from measurements still needed.
-- **Status:** Version 3 review and source files are recorded; bench results
+- **Status:** Version 3 review and source files are recorded. Initial sensor
+  and motor bench observations are in the specification; further measurements
   remain outstanding.
 
 ## 2. Set up host testing
@@ -22,9 +23,9 @@ motor values with fakes, but do not validate physical movement.
 - Set up Unity and host-side HAL fakes using the actual public interfaces.
 - Add focused tests alongside each implemented behavior; run them with Windows
   GCC and measure line and branch coverage.
-- **Status:** The Unity runner builds and runs both host suites. Host fakes
-  of `hal_bme680.h` and `hal_stepper.h` live in `tests/host/fakes/` together
-  with minimal `esp_err.h`/`esp_log.h` stubs.
+- **Status:** The Unity runner builds and runs the scaling, application, and
+  commissioning HAL suites. Host fakes of `hal_bme680.h`, `hal_stepper.h`,
+  GPIO, and FreeRTOS live in `tests/host/fakes/`.
 
 ## 3. Implement BME680 HAL
 
@@ -42,8 +43,9 @@ motor values with fakes, but do not validate physical movement.
   skipped, filter off, gas disabled). Recoverable sensor errors are returned
   and logged. The component directory was renamed from `hal` to
   `hal_drivers` because ESP-IDF reserves the component name `hal` and
-  silently shadows the project component. Compiles with `pio run`; not yet
-  exercised on hardware.
+  silently shadows the project component. On 2026-12-07 it initialized on the
+  connected ESP32 and reported approximately 1029.2 hPa at two-second
+  intervals; accuracy and assembled-bus checks remain outstanding.
 
 ## 4. Implement application logic
 
@@ -59,9 +61,9 @@ motor values with fakes, but do not validate physical movement.
   cover read failures, non-finite readings, deadband boundaries, step and
   standby failures, and position invalidation; measured coverage is 100%
   line and branch on `barometer_scaling.c` and `barometer_app.c`. The
-  on-target `hal_stepper.c` is a safe placeholder that touches no GPIO and
-  reports the driver as unavailable until motor commissioning (stage 6), so
-  physical movement remains disabled.
+  normal-build `hal_stepper.c` is a placeholder that touches no GPIO and
+  reports the driver as unavailable. The separately selected commissioning
+  build permits supervised test movement only (stage 6).
 
 ## 5. Integrate startup and sampling
 
@@ -74,17 +76,25 @@ motor values with fakes, but do not validate physical movement.
   position unknown and movement inhibited, ER-02), and runs a dedicated
   statically allocated sampling task on a fixed two-second schedule using
   `xTaskDelayUntil`, skipping missed intervals after an overrun (FR-02).
-  With the non-commissioned stepper placeholder, homing fails safely, so the
-  needle never moves while pressure sampling and logging run normally.
+  With the stepper placeholder in the normal build, stepper initialization
+  fails and homing is not attempted while pressure sampling continues. The
+  placeholder does not guarantee STBY is low during reset or power-up.
 
 ## 6. Prepare controlled motor commissioning
 
-- Implement the TB6612FNG HAL and a controlled bench-test approach only after
-  the required wiring and test behavior are established. Keep GPIO assignments
-  and motor timing inside the HAL.
+- Implement a supervised, manually controlled bench-test approach to measure
+  unvalidated motor behavior. Keep normal startup homing and pressure-based
+  movement disabled, and keep GPIO assignments and motor timing inside the HAL.
 - Verify assembled wiring, supplies, logic levels, motor coil pairs and
   resistance before attempting motion. Do not use the proposed homing sweep or
   scale on hardware before validation.
+- The separate `commissioning` PlatformIO environment accepts `step+` and
+  `step-` serial commands; it never starts automatic homing. Each command
+  selects a phase, energizes it for a nominal 100 ms, and returns to standby.
+  Initial alignment can move the pointer by more than one transition.
+- **Status:** Commissioning firmware was built and uploaded. The user observed
+  clockwise movement across five commands and measured STBY at 0 V afterward;
+  the amount moved and the remaining motor parameters are not yet validated.
 
 ## 7. Validate motor behavior
 

@@ -3,8 +3,8 @@
 A small ESP32 firmware project to use as a starting point for demonstrating
 GitHub Copilot in embedded development.
 
-The starter firmware writes a periodic heartbeat to the serial monitor. It
-doesn't depend on a particular GPIO or onboard LED.
+The normal firmware reads the BME680 pressure sensor. Motor movement remains
+disabled until commissioning and homing are validated.
 
 ## Hardware and framework
 
@@ -32,11 +32,27 @@ pio run -t upload
 pio device monitor
 ```
 
-The monitor should show a startup message followed by a heartbeat every second.
-The firmware is currently a starter only; the sensor and motor control are not
-implemented yet. Application code lives in `main/`; the planned hardware
-abstraction layer lives in `components/hal_drivers/` (the name `hal` is
-reserved by an internal ESP-IDF component).
+The monitor should show pressure readings every two seconds and a message that
+the motor driver is not commissioned. Application code lives in `main/` and
+hardware access in `components/hal_drivers/`.
+
+## Motor commissioning
+
+The separate `commissioning` environment is for supervised testing only:
+
+```powershell
+pio run -e commissioning -t upload
+pio device monitor -p COM8 -b 115200
+```
+
+Isolate the motor or motor supply during upload. The firmware cannot guarantee
+STBY is low during reset or power-up; use a verified hardware interlock to
+hold STBY low before reconnecting the motor with power off. Check STBY after
+power-up. Serial commands `step+` and `step-`, followed by Enter, select a
+single phase and return to standby after a nominal 100 ms.
+Initial alignment can move the pointer by more than one transition; monitor
+it and stop if behavior is unexpected. Neither motor travel nor homing is
+validated. The normal environment remains the default.
 
 ## Host tests
 
@@ -47,5 +63,5 @@ With Windows GCC, gcov, and PlatformIO's installed ESP-IDF Unity source:
 ```
 
 Pass `-UnityDir` to use another Unity source directory. Build and coverage
-outputs are stored under `.pio\host-tests`. These tests exercise the proposed
-pressure scale only; they do not enable or validate motor movement.
+outputs are stored under `.pio\host-tests`. These tests use fakes and do not
+validate physical motor movement.

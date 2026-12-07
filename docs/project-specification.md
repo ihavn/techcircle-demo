@@ -133,10 +133,10 @@ wiring, not assembled-board behavior.
   The user confirms the pull-ups are correct and reports that 5 V is supplied
   by a buck converter. Assembly and bus checks remain necessary.
 - The netlist connects motor pins 1/2 to AO1/AO2 and 4/3 to BO1/BO2, matching
-  the X27 series datasheet's coil pairs. The actual motor's coil pairs and
-  resistance remain to be verified.
+  the X27 series datasheet's coil pairs. The user reports checked wiring and
+  measured coil resistances; see the bench observations below.
 - The sensor-module pins SDO and CS are shown on GND and 3.3 V respectively;
-  verify the actual module interface and address `0x76` during bench testing.
+  the firmware initialized the sensor at `0x76` during the initial bench test.
 - The TB6612FNG truth table supports the proposed both-coils-on sequence when
   PWM and STBY are high. This does not validate its motor step angle or timing.
 
@@ -152,6 +152,29 @@ wiring, not assembled-board behavior.
 
 ### 5.3 Still requires bench validation
 
+- **Commissioning decision (2026-12-07):** A supervised, manually controlled
+  motor test may be used to measure unvalidated motion parameters; those
+  parameters need not already be validated before the test. For this test,
+  treat the supplied X27 series datasheet as a working assumption, not proof
+  of the exact motor variant. This exception does not approve the proposed
+  homing sweep or pressure scale, or enable normal position-based operation.
+  Keep the motor in standby except during explicitly requested test motion,
+  and record observations before using them as validated parameters.
+- The commissioning build uses individual serial commands and the X27
+  six-state sequence. Each command selects a phase and energizes it for a
+  nominal 100 ms before standby (plus FreeRTOS tick/scheduling overhead).
+  Initial alignment may cause movement beyond a single transition. Physical
+  displacement, direction, timing and stop behavior are not yet validated.
+- The user reports checked wiring, 266 ohms for each motor coil, 3.3 V driver
+  VCC, 5 V VM, and STBY measured at 0 V. These are reported bench observations,
+  not independent verification of the full assembly or motor behavior.
+- On 2026-12-07, the BME680 initialized at I2C address `0x76` and reported
+  approximately 1029.2 hPa at two-second intervals. No independent pressure
+  reference or bus timing measurement was recorded.
+- On 2026-12-07, the user reported clockwise pointer movement during five
+  supervised `step+` commands, STBY at 0 V afterward, and no abnormal
+  behavior. The displacement was not measured, so step angle, travel,
+  repeatability and homing remain unvalidated.
 - Degrees per transition of the four-state sequence. The X27 datasheet
   documents only the six-state partial-step mode (1/3 deg); 0.5 deg per
   four-state transition is a derived figure. The 600-step scale (300 deg) and
@@ -162,8 +185,7 @@ wiring, not assembled-board behavior.
 - Unpowered pointer retention in standby (no detent-torque figure exists;
   gear play is 0.5-1 deg).
 - The actual motor is marked `X27 168` and `105>20*5`; its exact datasheet
-  and the second marking's meaning are unknown. Verify coil pairs and
-  resistance before attempting controlled motion.
+  and the second marking's meaning are unknown.
 - Verify the assembled supplies, PWM and STBY levels, coil current, sensor
   bus voltage and 100 kHz operation, C4 value, and decoupling placement.
   Check USB and buck-converter power interaction for the actual ESP32 board.

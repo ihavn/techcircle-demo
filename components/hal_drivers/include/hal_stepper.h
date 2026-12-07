@@ -12,10 +12,8 @@ extern "C" {
 /**
  * @brief Initialize the TB6612FNG stepper driver outputs.
  *
- * Note: motor commissioning is pending (see the project specification,
- * section 5.3). Until the motor, wiring, and step behavior are validated
- * on the bench, this driver is a safe placeholder that performs no GPIO
- * access and reports ESP_ERR_NOT_SUPPORTED.
+ * The normal firmware uses a placeholder that returns ESP_ERR_NOT_SUPPORTED.
+ * The separate commissioning build initializes the outputs in standby.
  *
  * @return ESP_OK on success, ESP_ERR_NOT_SUPPORTED while the driver is
  *         not commissioned, otherwise a driver error code.
@@ -25,7 +23,9 @@ esp_err_t hal_stepper_init(void);
 /**
  * @brief Execute one step transition in the given direction.
  *
- * Blocks long enough to respect the minimum coil transition time.
+ * In the commissioning build, energizes the selected phase for approximately
+ * 100 ms before returning to standby. Initial alignment can move the pointer
+ * by more than one transition, and actual movement is not yet validated.
  *
  * @param[in] direction +1 or -1; the mapping of sign to needle direction
  *            requires hardware validation.

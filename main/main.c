@@ -1,5 +1,91 @@
 #include <stdint.h>
 
+#ifdef BAROMETER_COMMISSIONING
+
+#include <stdbool.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "hal_stepper.h"
+
+static const char *TAG = "commissioning";
+
+void app_main(void)
+{
+    esp_err_t err = hal_stepper_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Stepper initialization failed: %s", esp_err_to_name(err));
+        return;
+    }
+
+    int flags = fcntl(STDIN_FILENO, F_GETFL);
+    if (flags < 0 || fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) < 0) {
+        ESP_LOGE(TAG, "Cannot configure serial input (errno %d)", errno);
+        return;
+    }
+    ESP_LOGW(TAG, "Commissioning only: send step+ or step- followed by Enter");
+    ESP_LOGW(TAG, "Initial alignment can move the pointer; normal homing is disabled");
+
+    char command[8];
+    size_t length = 0;
+    bool overflow = false;
+    for (;;) {
+        char ch;
+        ssize_t count = read(STDIN_FILENO, &ch, 1);
+        if (count < 0) {
+            if (errno != EAGAIN && errno != EWOULDBLOCK) {
+                ESP_LOGE(TAG, "Serial input failed (errno %d); motor remains in standby", errno);
+                return;
+            }
+            vTaskDelay(pdMS_TO_TICKS(10) + 1);
+            continue;
+        }
+        if (count == 0) {
+            ESP_LOGE(TAG, "Serial input closed; motor remains in standby");
+            return;
+        }
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch != '\n') {
+            if (length < sizeof(command) - 1) {
+                command[length++] = ch;
+            } else {
+                overflow = true;
+            }
+            continue;
+        }
+
+        command[length] = '\0';
+        int8_t direction = 0;
+        if (!overflow && strcmp(command, "step+") == 0) {
+            direction = 1;
+        } else if (!overflow && strcmp(command, "step-") == 0) {
+            direction = -1;
+        } else if (length != 0 || overflow) {
+            ESP_LOGW(TAG, "Unknown command; no movement requested");
+        }
+        length = 0;
+        overflow = false;
+        if (direction != 0) {
+            ESP_LOGW(TAG, "Energizing requested phase; observe pointer");
+            err = hal_stepper_step(direction);
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "Stepper command failed: %s", esp_err_to_name(err));
+                return;
+            }
+            ESP_LOGI(TAG, "Command completed; driver in standby");
+        }
+    }
+}
+
+#else
+
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -75,3 +161,5 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Barometer sampling started (every %u ms)", (unsigned int)SAMPLING_PERIOD_MS);
 }
+
+#endif
