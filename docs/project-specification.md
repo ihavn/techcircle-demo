@@ -88,7 +88,7 @@ Application code shall not add averaging or filtering in the initial version.
 The selected BME680 driver is the official Bosch BME68x Sensor API (C,
 BSD-3-Clause), wrapped inside `components/hal/` so that no Bosch or ESP-IDF
 headers leak into the application layer. The sensor shall be configured
-explicitly as follows (datasheet weather-monitoring profile): forced mode,
+explicitly as follows: forced mode,
 temperature oversampling x1, pressure oversampling x1, humidity measurement
 skipped, IIR filter off, gas measurement disabled. This is a project
 decision; the BME680 datasheet does not define a weather-monitoring preset
@@ -107,38 +107,41 @@ the board, power supply, motor, and enclosure limits are confirmed.
 
 ## 5. Hardware Validation Status
 
-A desk review (2026-12-02) reconciled the schematic
-(`docs/schematics/Barometer Electronics.pdf`) against the X27, TB6612FNG, and
-BME680 datasheets. The hardware-facing findings and action checklist are in
-[`docs/hardware-review-findings.md`](./hardware-review-findings.md). Summary:
+A desk review of the
+[version 3 schematic](./schematics/Barometer%20Electronics%20ver%203.pdf) and
+[netlist](./schematics/Net-list%20ver.%203) is recorded in the
+[version 3 hardware review](./hardware-review-findings-ver-3.md). Earlier
+revisions and their findings are historical. The netlist establishes intended
+wiring, not assembled-board behavior.
 
 ### 5.1 Confirmed by documents
 
-- GPIO wiring matches the plan for SDA=21, SCL=22, AIN1=25, AIN2=26, BIN1=27,
-  BIN2=14. Motor coil wiring (AO1/AO2 -> coil 1, BO1/BO2 -> coil 2) matches
-  the X27 datasheet polarity convention.
-- BME680: SDO grounded -> I2C address `0x76`; CSB tied high -> I2C mode;
-  100 kHz is well within the supported bus speed; forced-mode single-shot
-  sampling fits the 2 s schedule.
-- TB6612FNG: 3.3 V logic levels and VM = 5 V are within spec; current
-  capability has large margin over the X27 coil current (~17-22 mA derived
-  from 230-290 ohm coils at 5 V). STBY = 0 gives Hi-Z outputs (<= 1 uA) and
-  the internal pull-down keeps the driver in standby during ESP32 boot.
-- The proposed four-state sequence is a valid both-coils-on full-step pattern
-  per the TB6612FNG truth table, and >= 5 ms per transition is safely below
-  the X27 start-stop speed limit (~250 deg/s).
+- The version 3 netlist matches the pin plan: SDA=21, SCL=22, AIN1=25,
+  AIN2=26, BIN1=27, BIN2=14, and STBY=32. GPIO33 is reserved for the
+  3-pin header with a 4.7 kohm pull-up.
+- PWMA, PWMB, and driver VCC are on the 3.3 V net. The version 2 PWM
+  connection to 5 V exceeded the specified input-high maximum at 3.3 V VCC;
+  version 3 corrects this in the netlist.
+- The schematic shows 4.7 kohm SDA/SCL pull-ups to 3.3 V and C4 as 0.1 uF.
+  The user confirms the pull-ups are correct and reports that 5 V is supplied
+  by a buck converter. Assembly and bus checks remain necessary.
+- The netlist connects motor pins 1/2 to AO1/AO2 and 4/3 to BO1/BO2, matching
+  the X27 series datasheet's coil pairs. The actual motor's coil pairs and
+  resistance remain to be verified.
+- The sensor-module pins SDO and CS are shown on GND and 3.3 V respectively;
+  verify the actual module interface and address `0x76` during bench testing.
+- The TB6612FNG truth table supports the proposed both-coils-on sequence when
+  PWM and STBY are high. This does not validate its motor step angle or timing.
 
-### 5.2 Blocking discrepancies (must be fixed before motor bring-up)
+### 5.2 Previous schematic discrepancies
 
-- **HW-01 (PWMA/PWMB floating):** The schematic leaves TB6612FNG PWMA/PWMB
-  unconnected; internal pull-downs force every drive state to short-brake, so
-  the motor can never be driven as drawn. The schematic must tie PWMA/PWMB
-  high (or to GPIOs) before any motor operation.
-- **HW-02 (STBY pin mismatch) — resolved 2026-12-02:** The schematic is
-  correct: STBY = **GPIO32**. The project pin plan has been updated. GPIO33
-  is routed to a 3-pin header (GND/signal/+3.3 V, 4.7 kohm pull-up) reserved
-  for a possible future DS18B20 1-Wire sensor and must not be used for
-  anything else.
+- **HW-01:** The original schematic left PWMA/PWMB unconnected; version 2
+  tied them to 5 V despite 3.3 V VCC. Version 3 ties them to 3.3 V. Verify
+  the assembled connections and rail voltages before energizing the driver.
+- **HW-02:** STBY is mapped to GPIO32. GPIO33 remains reserved for a
+  possible future DS18B20 1-Wire sensor.
+- **HW-05 / HW-06:** Version 3 shows I2C pull-ups and C4 = 0.1 uF.
+  Verify the fitted components and bus operation.
 
 ### 5.3 Still requires bench validation
 
@@ -151,11 +154,12 @@ BME680 datasheets. The hardware-facing findings and action checklist are in
   from the documents.
 - Unpowered pointer retention in standby (no detent-torque figure exists;
   gear play is 0.5-1 deg).
-- I2C pull-ups: the schematic has none on SDA/SCL; operation depends on
-  undocumented pull-ups on the CJMCU-680 sensor module. Verify or add them.
-- Minor: C4 on the VM rail is drawn as "0.1nF"; the TB6612FNG application
-  diagram uses 0.1 uF — likely a typo to correct at the next schematic
-  revision.
+- The actual motor is marked `X27 168` and `105>20*5`; its exact datasheet
+  and the second marking's meaning are unknown. Verify coil pairs and
+  resistance before attempting controlled motion.
+- Verify the assembled supplies, PWM and STBY levels, coil current, sensor
+  bus voltage and 100 kHz operation, C4 value, and decoupling placement.
+  Check USB and buck-converter power interaction for the actual ESP32 board.
 
 The step count, direction, pressure scale, and pointer-retention behavior in
 this specification remain proposals until the above items are resolved and

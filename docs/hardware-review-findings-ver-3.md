@@ -8,10 +8,11 @@
 supplied version 3 netlist. Bench validation remains necessary before normal
 motor operation; the proposed motion counts and direction are not approved.
 
-The review used the user-provided `Barometer Electronics ver 3.pdf`, sheet 1/1
-dated 2026-12-07 12:10, and `Net-list ver. 3`, exported at 12:11. Neither
-version 3 file is stored in this repository. A netlist describes intended
-connections, not the voltages or behavior of the assembled board.
+The review used [Barometer Electronics ver 3.pdf](./schematics/Barometer%20Electronics%20ver%203.pdf),
+sheet 1/1 dated 2026-12-07 12:10, and
+[Net-list ver. 3](./schematics/Net-list%20ver.%203), exported at 12:11.
+A netlist describes intended connections, not the voltages or behavior of the
+assembled board.
 
 ## Findings
 
@@ -88,8 +89,8 @@ C4 is labelled 0.1 µF in the schematic; confirm the BOM and fitted component.
 
 ## Sources
 
-- User-provided `Barometer Electronics ver 3.pdf` and `Net-list ver. 3`
-  (not stored in this repository)
+- [Version 3 schematic](./schematics/Barometer%20Electronics%20ver%203.pdf)
+- [Version 3 netlist](./schematics/Net-list%20ver.%203)
 - [Version 2 review](./hardware-review-findings-2026-12-07.md)
 - [Project specification](./project-specification.md)
 - [X27 series datasheet](./datasheets/SP_X27_e_C.pdf)
