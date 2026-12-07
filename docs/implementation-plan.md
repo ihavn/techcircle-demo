@@ -21,6 +21,8 @@ motor values with fakes, but do not validate physical movement.
 - Set up Unity and host-side HAL fakes using the actual public interfaces.
 - Add focused tests alongside each implemented behavior; run them with Windows
   GCC and measure line and branch coverage.
+- **Status:** The Unity runner and pressure-scaling tests are in place. HAL
+  fakes will be added when the corresponding interfaces are implemented.
 
 ## 3. Implement BME680 HAL
 
@@ -30,6 +32,9 @@ motor values with fakes, but do not validate physical movement.
   sensor as specified. Check the chosen ESP-IDF integration against the
   project's allocation and error-handling requirements.
 - Implement initialization and pressure reads with explicit error reporting.
+- **Status:** Pending. The project instruction requiring `ESP_ERROR_CHECK` for
+  every ESP-IDF driver call conflicts with the specification's recoverable
+  sensor errors; reconcile that requirement before implementing the HAL.
 
 ## 4. Implement application logic
 
@@ -39,6 +44,8 @@ motor values with fakes, but do not validate physical movement.
   position tracking, and standby errors with host fakes.
 - Keep the proposed scale and motor counts disabled for physical operation
   until validated.
+- **Status:** Pressure scaling and its host tests are implemented, but are not
+  connected to the heartbeat application or any motor control.
 
 ## 5. Integrate startup and sampling
 

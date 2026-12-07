@@ -37,5 +37,14 @@ The firmware is currently a starter only; the sensor and motor control are not
 implemented yet. Application code lives in `main/`; the planned hardware
 abstraction layer will live in `components/hal/`.
 
-Project specifications, schematics, and Copilot instructions or skills can be
-added as they are defined.
+## Host tests
+
+With Windows GCC, gcov, and PlatformIO's installed ESP-IDF Unity source:
+
+```powershell
+.\tests\host\run-tests.ps1
+```
+
+Pass `-UnityDir` to use another Unity source directory. Build and coverage
+outputs are stored under `.pio\host-tests`. These tests exercise the proposed
+pressure scale only; they do not enable or validate motor movement.

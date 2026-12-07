@@ -63,6 +63,12 @@ hardware access belongs in `components/hal/`.
 
 ## 3. Error Handling
 
+During startup initialization, ESP-IDF may allocate resources needed by the
+I2C bus and device; cleanup after an initialization failure is also permitted.
+After startup, application and HAL operation must not dynamically allocate or
+free memory. Recoverable sensor-driver failures must be returned and logged
+rather than aborting the application.
+
 - **ER-01 (Sensor initialization or read failure):**
   If sensor initialization fails, log the error and do not start normal
   sampling or claim a valid pressure reading. If
