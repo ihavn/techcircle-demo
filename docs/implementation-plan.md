@@ -69,6 +69,13 @@ motor values with fakes, but do not validate physical movement.
   and skipped intervals after overruns.
 - Keep normal motor movement disabled until successful validated homing is
   available. Handle initialization and standby failures explicitly.
+- **Status:** Done. `main/main.c` initializes the sensor (no sampling starts
+  on failure, ER-01), attempts stepper init and homing (failures leave the
+  position unknown and movement inhibited, ER-02), and runs a dedicated
+  statically allocated sampling task on a fixed two-second schedule using
+  `xTaskDelayUntil`, skipping missed intervals after an overrun (FR-02).
+  With the non-commissioned stepper placeholder, homing fails safely, so the
+  needle never moves while pressure sampling and logging run normally.
 
 ## 6. Prepare controlled motor commissioning
 

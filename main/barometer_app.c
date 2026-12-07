@@ -96,9 +96,13 @@ esp_err_t barometer_app_process_sample(void)
     }
 
     if (!s_position_known) {
-        ESP_LOGW(TAG, "Needle position unknown; movement inhibited until homing succeeds");
+        ESP_LOGW(TAG, "Pressure %.1f hPa; needle position unknown, movement inhibited until homing succeeds",
+                 (double)pressure_hpa);
         return ESP_ERR_INVALID_STATE;
     }
+
+    ESP_LOGI(TAG, "Pressure %.1f hPa (target step %ld, current %ld)", (double)pressure_hpa,
+             (long)target_step, (long)s_current_step);
 
     int32_t delta = target_step - s_current_step;
     if (delta > -BAROMETER_APP_DEADBAND_STEPS && delta < BAROMETER_APP_DEADBAND_STEPS) {
