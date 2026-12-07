@@ -19,10 +19,10 @@
 - Alle HAL-funktioner skal returnere `esp_err_t`.
 
 ## Embedded Kodestandard (Ufravigelig)
-- Brug **aldrig** dynamisk hukommelsesallokering (`malloc`, `calloc`, `free`) efter opstart (`app_main`).
+- ESP-IDF må allokere ressourcer til I2C-bus og -enhed under opstartsinitialisering; oprydning ved initialiseringsfejl er også tilladt. Efter opstart må applikation og HAL **aldrig** allokere eller frigøre dynamisk hukommelse.
 - Brug faste typer fra `<stdint.h>` (`uint8_t`, `int32_t`, `float`).
 - Brug `ESP_LOGI`, `ESP_LOGW` og `ESP_LOGE` til logning (aldrig `printf`).
-- Pak alle ESP-IDF driver-kald ind i `ESP_ERROR_CHECK(...)`.
+- Kontrollér alle ESP-IDF driver-kald. For sensorfejl, som skal kunne håndteres, returnér `esp_err_t` og log fejlen i stedet for at bruge den aborterende `ESP_ERROR_CHECK(...)`. Brug `ESP_ERROR_CHECK(...)` til øvrige driver-kald.
 - Brug **aldrig** blokerende `ets_delay_us` til lange pauser; brug `vTaskDelay(pdMS_TO_TICKS(...))`.
 
 ## Hardware Pin-Mapping (Kun til brug inde i HAL!)

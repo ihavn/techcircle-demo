@@ -1,8 +1,9 @@
 # ESP32 Analog Barometer Implementation Plan
 
 The repository currently contains an ESP-IDF/PlatformIO heartbeat scaffold,
-requirements, hardware reviews, and source schematics. It does not yet contain
-the BME680 or stepper HAL drivers, application logic, or tests.
+requirements, hardware reviews, source schematics, and host-tested pressure
+scaling. It does not yet contain the BME680 or stepper HAL drivers or the
+integrated barometer application.
 
 Work in the stages below. The [project specification](./project-specification.md)
 is the requirements source of truth. Values marked TBD or pending validation
@@ -32,9 +33,8 @@ motor values with fakes, but do not validate physical movement.
   sensor as specified. Check the chosen ESP-IDF integration against the
   project's allocation and error-handling requirements.
 - Implement initialization and pressure reads with explicit error reporting.
-- **Status:** Pending. The project instruction requiring `ESP_ERROR_CHECK` for
-  every ESP-IDF driver call conflicts with the specification's recoverable
-  sensor errors; reconcile that requirement before implementing the HAL.
+- **Status:** Pending. The project instruction now permits recoverable sensor
+  errors to be returned and logged rather than aborting.
 
 ## 4. Implement application logic
 
