@@ -27,14 +27,22 @@ motor values with fakes, but do not validate physical movement.
 
 ## 3. Implement BME680 HAL
 
-- Register `components/hal/` and keep hardware-driver headers out of the
+- Register `components/hal_drivers/` (the name `hal` is reserved by an
+  internal ESP-IDF component) and keep hardware-driver headers out of the
   application layer.
 - Integrate the selected Bosch BME68x Sensor API and explicitly configure the
   sensor as specified. Check the chosen ESP-IDF integration against the
   project's allocation and error-handling requirements.
 - Implement initialization and pressure reads with explicit error reporting.
-- **Status:** Pending. The project instruction now permits recoverable sensor
-  errors to be returned and logged rather than aborting.
+- **Status:** Done. The Bosch BME68x Sensor API (BSD-3-Clause) is vendored in
+  `components/hal_drivers/bme68x/` and wrapped by `hal_bme680.c` using the
+  ESP-IDF `i2c_master` driver (I2C0, 100 kHz, address 0x76). The sensor is
+  configured per the specification (forced mode, T x1, P x1, humidity
+  skipped, filter off, gas disabled). Recoverable sensor errors are returned
+  and logged. The component directory was renamed from `hal` to
+  `hal_drivers` because ESP-IDF reserves the component name `hal` and
+  silently shadows the project component. Compiles with `pio run`; not yet
+  exercised on hardware.
 
 ## 4. Implement application logic
 

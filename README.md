@@ -35,7 +35,8 @@ pio device monitor
 The monitor should show a startup message followed by a heartbeat every second.
 The firmware is currently a starter only; the sensor and motor control are not
 implemented yet. Application code lives in `main/`; the planned hardware
-abstraction layer will live in `components/hal/`.
+abstraction layer lives in `components/hal_drivers/` (the name `hal` is
+reserved by an internal ESP-IDF component).
 
 ## Host tests
 

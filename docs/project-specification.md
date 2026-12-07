@@ -7,7 +7,8 @@ the reading on an analog dial driven by a bipolar stepper motor and a
 TB6612FNG dual H-bridge.
 
 The firmware uses ESP-IDF and FreeRTOS. Application logic belongs in `main/`;
-hardware access belongs in `components/hal/`.
+hardware access belongs in `components/hal_drivers/` (the component name
+`hal` is reserved by an internal ESP-IDF component and must not be used).
 
 ## 2. Functional Requirements
 
@@ -92,7 +93,7 @@ station pressure; it shall not apply sea-level or altitude compensation.
 Application code shall not add averaging or filtering in the initial version.
 
 The selected BME680 driver is the official Bosch BME68x Sensor API (C,
-BSD-3-Clause), wrapped inside `components/hal/` so that no Bosch or ESP-IDF
+BSD-3-Clause), wrapped inside `components/hal_drivers/` so that no Bosch or ESP-IDF
 headers leak into the application layer. The sensor shall be configured
 explicitly as follows: forced mode,
 temperature oversampling x1, pressure oversampling x1, humidity measurement

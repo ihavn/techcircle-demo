@@ -1,0 +1,5 @@
+idf_component_register(SRCS "hal_bme680.c"
+                            "bme68x/bme68x.c"
+                       INCLUDE_DIRS "include"
+                       PRIV_INCLUDE_DIRS "bme68x"
+                       PRIV_REQUIRES esp_driver_i2c)

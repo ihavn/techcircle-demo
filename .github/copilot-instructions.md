@@ -11,7 +11,7 @@
 - Når et bekræftet krav ændres, skal kravspecifikationen opdateres sammen med den relevante kode og dokumentation.
 
 ## Software-arkitektur (Streng HAL-separation)
-- Projektet skal være skarpt opdelt i et **Applikationslag** (`main/`) og et **Hardware Abstraction Layer** (`components/hal/`).
+- Projektet skal være skarpt opdelt i et **Applikationslag** (`main/`) og et **Hardware Abstraction Layer** (`components/hal_drivers/`). Navnet `hal` er reserveret af en intern ESP-IDF-komponent og må ikke bruges som komponentnavn.
 - **Applikationslaget** (FreeRTOS tasks, barometer-logik, hPa-til-step beregning) må **ALDRIG** inkludere `driver/gpio.h`, `driver/i2c_master.h` eller kende til konkrete GPIO-numre.
 - Al direkte hardware-kommunikation skal indkapsles i rene C-interfaces med tydelige header-filer:
   - `hal_bme680.h` / `.c` (udstiller kun `hal_bme680_init()` og `hal_bme680_read_pressure(float *hpa)`)
