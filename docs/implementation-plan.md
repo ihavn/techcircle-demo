@@ -22,8 +22,9 @@ motor values with fakes, but do not validate physical movement.
 - Set up Unity and host-side HAL fakes using the actual public interfaces.
 - Add focused tests alongside each implemented behavior; run them with Windows
   GCC and measure line and branch coverage.
-- **Status:** The Unity runner and pressure-scaling tests are in place. HAL
-  fakes will be added when the corresponding interfaces are implemented.
+- **Status:** The Unity runner builds and runs both host suites. Host fakes
+  of `hal_bme680.h` and `hal_stepper.h` live in `tests/host/fakes/` together
+  with minimal `esp_err.h`/`esp_log.h` stubs.
 
 ## 3. Implement BME680 HAL
 
@@ -52,8 +53,15 @@ motor values with fakes, but do not validate physical movement.
   position tracking, and standby errors with host fakes.
 - Keep the proposed scale and motor counts disabled for physical operation
   until validated.
-- **Status:** Pressure scaling and its host tests are implemented, but are not
-  connected to the heartbeat application or any motor control.
+- **Status:** Done. `main/barometer_app.c` implements homing, deadband,
+  movement, position tracking, and the FR-01/FR-04/FR-05 and ER-01/ER-02/
+  ER-03 error behavior against `hal_bme680.h`/`hal_stepper.h`. Host tests
+  cover read failures, non-finite readings, deadband boundaries, step and
+  standby failures, and position invalidation; measured coverage is 100%
+  line and branch on `barometer_scaling.c` and `barometer_app.c`. The
+  on-target `hal_stepper.c` is a safe placeholder that touches no GPIO and
+  reports the driver as unavailable until motor commissioning (stage 6), so
+  physical movement remains disabled.
 
 ## 5. Integrate startup and sampling
 

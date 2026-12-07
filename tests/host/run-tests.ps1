@@ -5,6 +5,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $buildDir = Join-Path $repoRoot '.pio\host-tests'
+$fakesDir = Join-Path $PSScriptRoot 'fakes'
+$halIncludeDir = Join-Path $repoRoot 'components\hal_drivers\include'
 $unitySource = Join-Path $UnityDir 'unity.c'
 $unityHeader = Join-Path $UnityDir 'unity.h'
 
@@ -13,33 +15,52 @@ if (!(Test-Path -LiteralPath $unitySource) -or !(Test-Path -LiteralPath $unityHe
 }
 
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
-$scalingObject = Join-Path $buildDir 'barometer_scaling.o'
-$testObject = Join-Path $buildDir 'test_barometer_scaling.o'
-$unityObject = Join-Path $buildDir 'unity.o'
-$executable = Join-Path $buildDir 'barometer_tests.exe'
-
-foreach ($file in @('barometer_scaling.gcda', 'test_barometer_scaling.gcda', 'unity.gcda')) {
-    $coverageFile = Join-Path $buildDir $file
-    if (Test-Path -LiteralPath $coverageFile) {
-        Remove-Item -LiteralPath $coverageFile
-    }
-}
+Get-ChildItem -LiteralPath $buildDir -Filter '*.gcda' | Remove-Item
 
 $common = @('-std=c11', '-Wall', '-Wextra', '-Werror', '--coverage')
-& gcc @common '-I' (Join-Path $repoRoot 'main') '-c' (Join-Path $repoRoot 'main\barometer_scaling.c') '-o' $scalingObject
+$appIncludes = @('-I', (Join-Path $repoRoot 'main'), '-I', $halIncludeDir, '-I', $fakesDir)
+
+function Compile-Object {
+    param([string[]]$Includes, [string]$Source, [string]$Object)
+
+    & gcc @common @Includes '-c' $Source '-o' $Object
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+$objects = @{
+    scaling      = Join-Path $buildDir 'barometer_scaling.o'
+    app          = Join-Path $buildDir 'barometer_app.o'
+    fakeBme680   = Join-Path $buildDir 'fake_hal_bme680.o'
+    fakeStepper  = Join-Path $buildDir 'fake_hal_stepper.o'
+    unity        = Join-Path $buildDir 'unity.o'
+    testScaling  = Join-Path $buildDir 'test_barometer_scaling.o'
+    testApp      = Join-Path $buildDir 'test_barometer_app.o'
+}
+
+Compile-Object @('-I', (Join-Path $repoRoot 'main')) (Join-Path $repoRoot 'main\barometer_scaling.c') $objects.scaling
+Compile-Object $appIncludes (Join-Path $repoRoot 'main\barometer_app.c') $objects.app
+Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $fakesDir 'fake_hal_bme680.c') $objects.fakeBme680
+Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $fakesDir 'fake_hal_stepper.c') $objects.fakeStepper
+Compile-Object @('-I', $UnityDir) $unitySource $objects.unity
+Compile-Object @('-I', (Join-Path $repoRoot 'main'), '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_barometer_scaling.c') $objects.testScaling
+Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_barometer_app.c') $objects.testApp
+
+$scalingExe = Join-Path $buildDir 'barometer_tests.exe'
+$appExe = Join-Path $buildDir 'barometer_app_tests.exe'
+
+& gcc '--coverage' $objects.scaling $objects.testScaling $objects.unity '-o' $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& gcc @common '-I' (Join-Path $repoRoot 'main') '-I' $UnityDir '-c' (Join-Path $PSScriptRoot 'test_barometer_scaling.c') '-o' $testObject
+& gcc '--coverage' $objects.scaling $objects.app $objects.fakeBme680 $objects.fakeStepper $objects.testApp $objects.unity '-o' $appExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& gcc @common '-I' $UnityDir '-c' $unitySource '-o' $unityObject
+
+& $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& gcc '--coverage' $scalingObject $testObject $unityObject '-o' $executable
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $executable
+& $appExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Push-Location $buildDir
 try {
-    & gcov '-b' '-c' 'barometer_scaling.gcno'
+    & gcov '-b' '-c' 'barometer_scaling.gcno' 'barometer_app.gcno'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Pop-Location
