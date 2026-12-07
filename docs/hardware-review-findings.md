@@ -2,8 +2,9 @@
 
 **Project:** ESP32 analog barometer  
 **Review date:** 2026-12-02  
-**Status:** Desk review complete; motor bring-up is blocked until the blocking
-schematic issues below are corrected. Bench validation remains necessary.
+**Status:** Historical review of the original schematic. For the latest
+review, see [version 3 findings](./hardware-review-findings-ver-3.md).
+Bench validation remains necessary.
 
 This handoff records findings from comparing the project schematic with the
 X27 series, TB6612FNG, and BME680 datasheets. It is not a substitute for
