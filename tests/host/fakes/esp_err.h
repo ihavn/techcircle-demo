@@ -3,6 +3,7 @@
 /* Host-test stub for ESP-IDF esp_err.h. Values match the real definitions. */
 
 #include <stdint.h>
+#include <assert.h>
 
 typedef int32_t esp_err_t;
 
@@ -16,3 +17,5 @@ typedef int32_t esp_err_t;
 #define ESP_ERR_NOT_SUPPORTED    0x106
 #define ESP_ERR_TIMEOUT          0x107
 #define ESP_ERR_INVALID_RESPONSE 0x108
+
+#define ESP_ERROR_CHECK(expression) assert((expression) == ESP_OK)

@@ -35,6 +35,8 @@ $objects = @{
     unity        = Join-Path $buildDir 'unity.o'
     testScaling  = Join-Path $buildDir 'test_barometer_scaling.o'
     testApp      = Join-Path $buildDir 'test_barometer_app.o'
+    stepper      = Join-Path $buildDir 'hal_stepper_commissioning.o'
+    testStepper  = Join-Path $buildDir 'test_hal_stepper_commissioning.o'
 }
 
 Compile-Object @('-I', (Join-Path $repoRoot 'main')) (Join-Path $repoRoot 'main\barometer_scaling.c') $objects.scaling
@@ -44,18 +46,25 @@ Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $fakesDir 'fa
 Compile-Object @('-I', $UnityDir) $unitySource $objects.unity
 Compile-Object @('-I', (Join-Path $repoRoot 'main'), '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_barometer_scaling.c') $objects.testScaling
 Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_barometer_app.c') $objects.testApp
+Compile-Object @('-DBAROMETER_COMMISSIONING', '-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $repoRoot 'components\hal_drivers\hal_stepper.c') $objects.stepper
+Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_hal_stepper_commissioning.c') $objects.testStepper
 
 $scalingExe = Join-Path $buildDir 'barometer_tests.exe'
 $appExe = Join-Path $buildDir 'barometer_app_tests.exe'
+$stepperExe = Join-Path $buildDir 'stepper_commissioning_tests.exe'
 
 & gcc '--coverage' $objects.scaling $objects.testScaling $objects.unity '-o' $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & gcc '--coverage' $objects.scaling $objects.app $objects.fakeBme680 $objects.fakeStepper $objects.testApp $objects.unity '-o' $appExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& gcc '--coverage' $objects.stepper $objects.testStepper $objects.unity '-o' $stepperExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $appExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $stepperExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Push-Location $buildDir
