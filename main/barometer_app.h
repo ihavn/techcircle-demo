@@ -17,12 +17,14 @@
 void barometer_app_reset(void);
 
 /*
- * Drives the needle toward the mechanical stop and establishes step 0
- * (960.0 hPa) at the stop, then puts the driver in standby.
+ * Legacy host-tested homing proposal: drives toward the mechanical stop and
+ * establishes step 0 at the stop. This does not implement the current FR-01
+ * requirement to back off by 5 degrees.
  *
- * The homing step count and direction are proposals pending hardware
- * validation (FR-01). On any step or standby failure the position remains
- * unknown and the error is returned.
+ * Do not enable this for hardware operation. The normal stepper HAL remains
+ * disabled until a validated homing procedure replaces this proposal. On any
+ * step or standby failure the position remains unknown and the error is
+ * returned.
  */
 esp_err_t barometer_app_home(void);
 

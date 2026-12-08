@@ -15,6 +15,51 @@
 
 static const char *TAG = "commissioning";
 
+#define COMMISSIONING_BATCH_STEPS 10U
+#define COMMISSIONING_HOME_SWEEP_STEPS 1050U
+#define COMMISSIONING_HOME_BACKOFF_STEPS 15U
+
+static void commissioning_attempt_sleep(void)
+{
+    esp_err_t err = hal_stepper_sleep();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to put stepper in standby: %s", esp_err_to_name(err));
+    }
+}
+
+static esp_err_t commissioning_run_steps(int8_t direction, uint32_t steps, bool cancellable)
+{
+    for (uint32_t step = 0U; step < steps; ++step) {
+        if (cancellable) {
+            char ch;
+            ssize_t count = read(STDIN_FILENO, &ch, 1);
+            if (count > 0) {
+                ESP_LOGW(TAG, "Trial stopped by serial input; restart required");
+                commissioning_attempt_sleep();
+                return ESP_ERR_INVALID_STATE;
+            }
+            if (count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+                ESP_LOGE(TAG, "Serial input unavailable; stopping trial");
+                commissioning_attempt_sleep();
+                return ESP_ERR_INVALID_STATE;
+            }
+        }
+
+        esp_err_t err = hal_stepper_step(direction);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Stepper command failed at step %u: %s",
+                     (unsigned int)(step + 1U), esp_err_to_name(err));
+            commissioning_attempt_sleep();
+            return err;
+        }
+        if (cancellable && (step + 1U) % 100U == 0U) {
+            ESP_LOGI(TAG, "Trial progress: %u of %u steps",
+                     (unsigned int)(step + 1U), (unsigned int)steps);
+        }
+    }
+    return ESP_OK;
+}
+
 void app_main(void)
 {
     esp_err_t err = hal_stepper_init();
@@ -28,10 +73,10 @@ void app_main(void)
         ESP_LOGE(TAG, "Cannot configure serial input (errno %d)", errno);
         return;
     }
-    ESP_LOGW(TAG, "Commissioning only: send step+ or step- followed by Enter");
+    ESP_LOGW(TAG, "Commands: step+, step-, step+10, step-10, home-test");
     ESP_LOGW(TAG, "Initial alignment can move the pointer; normal homing is disabled");
 
-    char command[8];
+    char command[10];
     size_t length = 0;
     bool overflow = false;
     for (;;) {
@@ -63,21 +108,44 @@ void app_main(void)
 
         command[length] = '\0';
         int8_t direction = 0;
+        uint32_t steps = 1U;
+        bool home_test = false;
         if (!overflow && strcmp(command, "step+") == 0) {
             direction = 1;
         } else if (!overflow && strcmp(command, "step-") == 0) {
             direction = -1;
+        } else if (!overflow && strcmp(command, "step+10") == 0) {
+            direction = 1;
+            steps = COMMISSIONING_BATCH_STEPS;
+        } else if (!overflow && strcmp(command, "step-10") == 0) {
+            direction = -1;
+            steps = COMMISSIONING_BATCH_STEPS;
+        } else if (!overflow && strcmp(command, "home-test") == 0) {
+            direction = -1;
+            steps = COMMISSIONING_HOME_SWEEP_STEPS;
+            home_test = true;
         } else if (length != 0 || overflow) {
             ESP_LOGW(TAG, "Unknown command; no movement requested");
         }
         length = 0;
         overflow = false;
         if (direction != 0) {
-            ESP_LOGW(TAG, "Energizing requested phase; observe pointer");
-            err = hal_stepper_step(direction);
+            ESP_LOGW(TAG, "Executing %u step(s); observe pointer", (unsigned int)steps);
+            if (home_test) {
+                ESP_LOGW(TAG, "Trial only: no stop detection. Send any character to abort.");
+            }
+            err = commissioning_run_steps(direction, steps, home_test);
             if (err != ESP_OK) {
-                ESP_LOGE(TAG, "Stepper command failed: %s", esp_err_to_name(err));
                 return;
+            }
+            if (home_test) {
+                ESP_LOGW(TAG, "Sweep finished; backing off %u clockwise steps",
+                         (unsigned int)COMMISSIONING_HOME_BACKOFF_STEPS);
+                err = commissioning_run_steps(1, COMMISSIONING_HOME_BACKOFF_STEPS, true);
+                if (err != ESP_OK) {
+                    return;
+                }
+                ESP_LOGW(TAG, "Trial finished; stop contact and zero are not verified");
             }
             ESP_LOGI(TAG, "Command completed; driver in standby");
         }

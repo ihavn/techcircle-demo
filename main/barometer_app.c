@@ -7,9 +7,8 @@
 #include "hal_stepper.h"
 
 /*
- * Proposed homing parameters (FR-01). NOT approved for hardware use until
- * validated against the actual motor, wiring, and dial mechanics. Host tests
- * exercise the logic with fakes only.
+ * Legacy homing proposal for host tests only. It does not implement FR-01's
+ * 5-degree back-off and must not be used for hardware operation.
  */
 #define BAROMETER_APP_HOMING_STEPS     650
 #define BAROMETER_APP_HOMING_DIRECTION ((int8_t)-1)

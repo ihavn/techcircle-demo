@@ -50,6 +50,19 @@ STBY is low during reset or power-up; use a verified hardware interlock to
 hold STBY low before reconnecting the motor with power off. Check STBY after
 power-up. Serial commands `step+` and `step-`, followed by Enter, select a
 single phase and return to standby after a nominal 100 ms.
+Commands `step+10` and `step-10` perform ten transitions in the selected
+direction, returning to standby between transitions and after the batch. Send
+one command at a time and wait for `Command completed` before sending another.
+There is no stop detection or serial stop during a batch: observe the pointer
+and disconnect motor power if movement or noise becomes abnormal. The former
+`home-` sweep is not supported. These commands do not establish home or enable
+normal pressure-based movement.
+`home-test` is a supervised trial: it requests 1,050 counterclockwise
+transitions followed by 15 clockwise transitions. It does not detect the stop
+or verify zero. Serial input aborts between transitions and leaves the command
+processor stopped until reset; disconnect motor power for an immediate stop.
+Isolate the motor during any reset or upload, as described above. These counts
+and the 5-degree back-off are not yet validated on the hardware.
 Initial alignment can move the pointer by more than one transition; monitor
 it and stop if behavior is unexpected. Neither motor travel nor homing is
 validated. The normal environment remains the default.

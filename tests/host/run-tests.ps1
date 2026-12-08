@@ -37,6 +37,7 @@ $objects = @{
     testApp      = Join-Path $buildDir 'test_barometer_app.o'
     stepper      = Join-Path $buildDir 'hal_stepper_commissioning.o'
     testStepper  = Join-Path $buildDir 'test_hal_stepper_commissioning.o'
+    testCommands = Join-Path $buildDir 'test_commissioning_commands.o'
 }
 
 Compile-Object @('-I', (Join-Path $repoRoot 'main')) (Join-Path $repoRoot 'main\barometer_scaling.c') $objects.scaling
@@ -48,10 +49,12 @@ Compile-Object @('-I', (Join-Path $repoRoot 'main'), '-I', $UnityDir) (Join-Path
 Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_barometer_app.c') $objects.testApp
 Compile-Object @('-DBAROMETER_COMMISSIONING', '-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $repoRoot 'components\hal_drivers\hal_stepper.c') $objects.stepper
 Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_hal_stepper_commissioning.c') $objects.testStepper
+Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_commissioning_commands.c') $objects.testCommands
 
 $scalingExe = Join-Path $buildDir 'barometer_tests.exe'
 $appExe = Join-Path $buildDir 'barometer_app_tests.exe'
 $stepperExe = Join-Path $buildDir 'stepper_commissioning_tests.exe'
+$commandsExe = Join-Path $buildDir 'commissioning_commands_tests.exe'
 
 & gcc '--coverage' $objects.scaling $objects.testScaling $objects.unity '-o' $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -59,12 +62,16 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & gcc '--coverage' $objects.stepper $objects.testStepper $objects.unity '-o' $stepperExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& gcc '--coverage' $objects.testCommands $objects.fakeStepper $objects.unity '-o' $commandsExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $appExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $stepperExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $commandsExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Push-Location $buildDir

@@ -14,16 +14,17 @@ hardware access belongs in `components/hal_drivers/` (the component name
 
 - **FR-01 (Startup and position reference):**
   After power-up, the firmware shall treat the needle position as unknown until
-  homing succeeds. The homing method is to drive toward the mechanical
-  zero stop, establish the zero position (`960.0 hPa`) **at the stop** (product
-  decision 2026-12-02; the X27 datasheet's 5-degree back-off procedure is
-  intentionally not used), then put the driver in standby. The proposed count
-  of 650 steps and direction `-1` are **not
-  approved for hardware use until validated** against the exact motor variant,
-  drive sequence, coil wiring, safe step rate, stop direction, and dial
-  mechanics. The X27 datasheet describes a 315-degree internal stop and
-  1/3-degree partial-step resolution; confirm how the selected drive sequence
-  maps to the proposed step count and dial range. If homing or standby fails,
+  homing succeeds. The homing method is to drive counterclockwise toward the
+  mechanical zero stop, back off clockwise by 5 degrees, establish that
+  position as zero (`960.0 hPa`), then put the driver in standby (product
+  decision 2026-12-08, replacing the earlier zero-at-stop decision). The
+  sweep count, back-off count and timing are **pending validation** against
+  the exact motor variant, drive sequence, coil wiring, stop behavior and
+  dial mechanics. The X27 datasheet describes a 315-degree internal stop and
+  1/3-degree partial-step resolution; the existing 650-step proposal was
+  derived for a different four-state sequence and is not approved for the
+  commissioning sequence. Step commands alone do not verify physical motion
+  or stop contact. If homing or standby fails,
   log the error, treat the position as unknown, and inhibit normal needle
   movement until homing succeeds.
 
@@ -160,11 +161,21 @@ wiring, not assembled-board behavior.
   homing sweep or pressure scale, or enable normal position-based operation.
   Keep the motor in standby except during explicitly requested test motion,
   and record observations before using them as validated parameters.
-- The commissioning build uses individual serial commands and the X27
-  six-state sequence. Each command selects a phase and energizes it for a
-  nominal 100 ms before standby (plus FreeRTOS tick/scheduling overhead).
+- The commissioning build uses serial commands and the X27 six-state
+  sequence. `step+` and `step-` request one transition; `step+10` and
+  `step-10` request ten. Each transition energizes a phase for a nominal
+  100 ms before standby (plus FreeRTOS tick/scheduling overhead).
   Initial alignment may cause movement beyond a single transition. Physical
   displacement, direction, timing and stop behavior are not yet validated.
+- Batch commands require supervision and shall not detect or establish home.
+  The former `home-` command is not supported. No serial stop is processed
+  during a batch.
+- The user selected a supervised commissioning-only `home-test` trial of
+  1,050 counterclockwise transitions followed by 15 clockwise transitions.
+  Serial input aborts the trial between transitions; an abort or error stops
+  the command processor. There is no stop or movement detection, and neither
+  successful completion nor the back-off count verifies zero. These test
+  counts are not approved for normal operation.
 - The user reports checked wiring, 266 ohms for each motor coil, 3.3 V driver
   VCC, 5 V VM, and STBY measured at 0 V. These are reported bench observations,
   not independent verification of the full assembly or motor behavior.
@@ -175,6 +186,15 @@ wiring, not assembled-board behavior.
   supervised `step+` commands, STBY at 0 V afterward, and no abnormal
   behavior. The displacement was not measured, so step angle, travel,
   repeatability and homing remain unvalidated.
+- On 2026-12-08, the user reported replacing the first motor, which had a
+  broken gear, with the same model. The user reports that the replacement
+  moves clockwise with `step+` and counterclockwise with `step-`, and that
+  low pressure is counterclockwise. The stop position and homing method
+  remain unvalidated.
+- The user estimates that one `step-10` batch moved the replacement needle
+  about 3 degrees, and reported that one `step+10` batch returned it
+  approximately to its original mark. This observation does not validate step
+  angle, travel, homing, or repeatability across the complete range.
 - Degrees per transition of the four-state sequence. The X27 datasheet
   documents only the six-state partial-step mode (1/3 deg); 0.5 deg per
   four-state transition is a derived figure. The 600-step scale (300 deg) and

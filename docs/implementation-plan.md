@@ -55,9 +55,11 @@ described in the specification; host tests alone do not validate movement.
   position tracking, and standby errors with host fakes.
 - Keep the proposed scale and motor counts disabled for physical operation
   until validated.
-- **Status:** Done. `main/barometer_app.c` implements homing, deadband,
-  movement, position tracking, and the FR-01/FR-04/FR-05 and ER-01/ER-02/
-  ER-03 error behavior against `hal_bme680.h`/`hal_stepper.h`. Host tests
+- **Status:** `main/barometer_app.c` implements a legacy homing proposal,
+  deadband, movement, position tracking, and error handling against
+  `hal_bme680.h`/`hal_stepper.h`. The legacy homing proposal does not
+  implement the 2026-12-08 decision to back off
+  5 degrees and must be replaced before normal motor operation. Host tests
   cover read failures, non-finite readings, deadband boundaries, step and
   standby failures, and position invalidation; measured coverage is 100%
   line and branch on `barometer_scaling.c` and `barometer_app.c`. The
@@ -89,12 +91,17 @@ described in the specification; host tests alone do not validate movement.
   resistance before attempting motion. Do not use the proposed homing sweep or
   scale on hardware before validation.
 - The separate `commissioning` PlatformIO environment accepts `step+` and
-  `step-` serial commands; it never starts automatic homing. Each command
-  selects a phase, energizes it for a nominal 100 ms, and returns to standby.
-  Initial alignment can move the pointer by more than one transition.
-- **Status:** Commissioning firmware was built and uploaded. The user observed
-  clockwise movement across five commands and measured STBY at 0 V afterward;
-  the amount moved and the remaining motor parameters are not yet validated.
+  `step-` for single transitions and `step+10` and `step-10` for supervised
+  ten-transition batches; it never starts automatic homing. Each transition
+  energizes a phase for a nominal 100 ms and returns to standby. Initial
+  alignment can move the pointer by more than one transition.
+- The supervised `home-test` trial requests 1,050 counterclockwise and 15
+  clockwise transitions; it accepts serial abort between transitions but
+  cannot detect the stop or establish a validated zero. It was built and
+  uploaded on 2026-12-08; no physical trial result has been recorded yet.
+- **Status:** The user replaced a motor with a broken gear and reports that
+  the replacement moves clockwise with `step+` and counterclockwise with
+  `step-`. Displacement, stop position and homing remain unvalidated.
 
 ## 7. Validate motor behavior
 
