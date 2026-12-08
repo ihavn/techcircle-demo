@@ -138,12 +138,12 @@ described in the specification; host tests alone do not validate movement.
   normal position-based movement.
 - **Status:** Normal firmware now uses the bench-accepted sweep, back-off
   and 900-step scale through the shared ramped HAL. Completed-transition
-  reporting preserves partial counts and distinguishes motion failure from
-  standby failure after a completed pressure move. Hardware integration
+  reporting preserves partial counts; normal-move errors invalidate position
+  and attempt standby. Hardware integration
   acceptance remains pending; normal firmware moves automatically at startup.
 - Run the host tests and report measured line and branch coverage against the
   >85% goal. Build the target with PlatformIO.
-- **Software validation (2026-12-08):** All 40 host tests pass. Measured line
+- **Software validation (2026-12-08):** All 42 host tests pass. Measured line
   and branch coverage is 100% on `barometer_scaling.c` and `barometer_app.c`.
   Both `esp32dev` and `commissioning` build successfully with a 1 kHz tick.
   Builds still report the existing 4 MB configured / 2 MB detected flash-size
@@ -151,3 +151,23 @@ described in the specification; host tests alone do not validate movement.
 - Validate the assembled sensor and motor together, including error handling
   and the end-to-end pressure-to-dial response. A successful build or host
   test does not constitute hardware validation.
+
+## 9. Powered holding for boat use
+
+- **Decision (2026-12-08):** The user selected immediate normal-firmware
+  holding rather than a bounded commissioning trial. Successful normal moves
+  retain the exact final phase between readings, without additional steps.
+  Read errors, invalid readings and the deadband do not release that phase.
+- Commissioning commands and explicit sleep still release the motor. Reported
+  motion failures attempt standby and invalidate position. A sampling-task
+  creation failure also attempts standby and invalidates position.
+- Host tests cover retained phase, consecutive moves without standby,
+  explicit release and phase-preserving resume, alongside existing
+  commissioning release/abort and application error-path tests.
+- **Deployment (2026-12-08):** Normal `esp32dev` firmware with powered holding
+  was uploaded to COM8 successfully, with flash data hashes verified.
+  No subsequent powered-retention or thermal measurements have been reported;
+  successful upload is not hardware acceptance.
+- Continuous current and temperature, powered retention under heel/vibration
+  and assembled-system accuracy remain pending hardware validation. No
+  automatic thermal cutoff or displacement detection is implemented.

@@ -133,7 +133,7 @@ void test_bounded_move_holds_power_and_ramps_both_ends(void)
     TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 900U, &completed_steps));
 
     TEST_ASSERT_EQUAL_UINT32(900, completed_steps);
-    TEST_ASSERT_EQUAL_UINT(standby_before + 1U, standby_low_count);
+    TEST_ASSERT_EQUAL_UINT(standby_before, standby_low_count);
     TEST_ASSERT_EQUAL_UINT32(900, delay_count);
     TEST_ASSERT_EQUAL_UINT32(0, unpowered_delays);
     TEST_ASSERT_EQUAL_UINT32(20, move_delays[0]);
@@ -151,8 +151,51 @@ void test_bounded_move_holds_power_and_ramps_both_ends(void)
         }
     }
     TEST_ASSERT_TRUE(acceleration_ticks <= 250U);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_25]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_27]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_14]);
+}
+
+void test_consecutive_normal_moves_hold_the_exact_final_phase(void)
+{
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    unsigned int standby_before = standby_low_count;
+    uint32_t completed_steps;
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_25]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_27]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_14]);
+
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_25]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_27]);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_14]);
+    TEST_ASSERT_EQUAL_UINT(standby_before, standby_low_count);
+    TEST_ASSERT_EQUAL_UINT32(2, delay_count);
+    TEST_ASSERT_EQUAL_UINT32(0, unpowered_delays);
+}
+
+void test_sleep_releases_a_held_phase_and_resume_preserves_sequence(void)
+{
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    uint32_t completed_steps;
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 2U, &completed_steps));
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_sleep());
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_32]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_25]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_27]);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_14]);
+
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(-1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_25]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_27]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_14]);
@@ -209,6 +252,8 @@ int main(void)
     RUN_TEST(test_initialization_and_single_command_return_to_standby);
     RUN_TEST(test_reverse_command_selects_previous_phase_and_sleeps);
     RUN_TEST(test_bounded_move_holds_power_and_ramps_both_ends);
+    RUN_TEST(test_consecutive_normal_moves_hold_the_exact_final_phase);
+    RUN_TEST(test_sleep_releases_a_held_phase_and_resume_preserves_sequence);
     RUN_TEST(test_short_reverse_move_decelerates_without_reaching_cruise);
     RUN_TEST(test_abort_releases_coils_and_next_move_starts_slowly);
     RUN_TEST(test_invalid_bounded_moves_do_not_energize);

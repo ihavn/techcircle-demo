@@ -226,9 +226,16 @@ void app_main(void)
                                           &s_sampling_task_buffer);
     if (task == NULL) {
         ESP_LOGE(TAG, "Failed to create the sampling task");
+        esp_err_t sleep_err = hal_stepper_sleep();
+        if (sleep_err != ESP_OK) {
+            ESP_LOGE(TAG, "Motor standby failed after task creation failure (err %d)",
+                     (int)sleep_err);
+        }
+        barometer_app_reset();
         return;
     }
 
+    ESP_LOGW(TAG, "Successful moves retain powered holding; validate motor temperature and supply current");
     ESP_LOGI(TAG, "Barometer sampling started (every %u ms)", (unsigned int)SAMPLING_PERIOD_MS);
 }
 

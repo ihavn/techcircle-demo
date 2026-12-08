@@ -3,6 +3,7 @@
 #include "hal_stepper.h"
 #include "hal_stepper_commissioning.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 
 static int32_t s_step_calls;
@@ -85,7 +86,7 @@ esp_err_t hal_stepper_sleep(void)
 }
 
 static esp_err_t fake_move(int8_t direction, uint32_t steps, uint32_t *completed_steps,
-                           esp_err_t (*check_abort)(void))
+                           esp_err_t (*check_abort)(void), bool release_on_success)
 {
     *completed_steps = 0U;
     esp_err_t err = ESP_OK;
@@ -102,18 +103,21 @@ static esp_err_t fake_move(int8_t direction, uint32_t steps, uint32_t *completed
         }
         ++*completed_steps;
     }
-    esp_err_t sleep_err = hal_stepper_sleep();
-    return err != ESP_OK ? err : sleep_err;
+    if (err != ESP_OK || release_on_success) {
+        esp_err_t sleep_err = hal_stepper_sleep();
+        return err != ESP_OK ? err : sleep_err;
+    }
+    return ESP_OK;
 }
 
 esp_err_t hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps)
 {
-    return fake_move(direction, steps, completed_steps, NULL);
+    return fake_move(direction, steps, completed_steps, NULL, false);
 }
 
 esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
                                        esp_err_t (*check_abort)(void))
 {
     uint32_t completed_steps;
-    return fake_move(direction, steps, &completed_steps, check_abort);
+    return fake_move(direction, steps, &completed_steps, check_abort, true);
 }

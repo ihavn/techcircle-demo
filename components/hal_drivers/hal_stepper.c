@@ -102,7 +102,7 @@ static uint32_t ramp_delay_ms(uint32_t progress, uint32_t ramp_steps)
 }
 
 static esp_err_t move_steps(int8_t direction, uint32_t steps, uint32_t *completed_steps,
-                            esp_err_t (*check_abort)(void))
+                            esp_err_t (*check_abort)(void), bool release_on_success)
 {
     if (completed_steps != NULL) {
         *completed_steps = 0U;
@@ -140,16 +140,19 @@ static esp_err_t move_steps(int8_t direction, uint32_t steps, uint32_t *complete
         ++*completed_steps;
     }
 
-    esp_err_t sleep_err = hal_stepper_sleep();
-    if (sleep_err != ESP_OK) {
-        ESP_LOGE(TAG, "Standby failed after move (err %d)", (int)sleep_err);
+    if (err != ESP_OK || release_on_success) {
+        esp_err_t sleep_err = hal_stepper_sleep();
+        if (sleep_err != ESP_OK) {
+            ESP_LOGE(TAG, "Standby failed after move (err %d)", (int)sleep_err);
+        }
+        return err != ESP_OK ? err : sleep_err;
     }
-    return err != ESP_OK ? err : sleep_err;
+    return ESP_OK;
 }
 
 esp_err_t hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps)
 {
-    return move_steps(direction, steps, completed_steps, NULL);
+    return move_steps(direction, steps, completed_steps, NULL, false);
 }
 
 #ifdef BAROMETER_COMMISSIONING
@@ -157,7 +160,7 @@ esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
                                        esp_err_t (*check_abort)(void))
 {
     uint32_t completed_steps;
-    return move_steps(direction, steps, &completed_steps, check_abort);
+    return move_steps(direction, steps, &completed_steps, check_abort, true);
 }
 #endif
 

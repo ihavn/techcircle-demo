@@ -38,13 +38,16 @@ esp_err_t hal_stepper_step(int8_t direction);
 /**
  * @brief Execute a bounded move with acceleration and deceleration.
  *
- * Holds the coils between transitions and attempts standby before returning.
+ * Holds the final coil phase energized after success, including between moves.
+ * Does not advance or realign the phase to provide holding torque.
+ * Call hal_stepper_sleep() explicitly to release it. A reported motion failure
+ * attempts standby; a separately logged standby error does not replace it.
  * The required completed_steps output counts successfully issued transitions,
  * not independently measured physical movement. It is zeroed before validation.
- * On ESP_OK all requested transitions completed and standby succeeded.
- * On error, completed_steps < steps indicates incomplete movement; if equal,
- * movement completed but standby failed. A motion error takes precedence over
- * a separately logged standby error.
+ * On ESP_OK all requested transitions completed and the final phase is held.
+ * Invalid arguments or an uninitialized driver leave the outputs unchanged.
+ * Continuous holding current, temperature and vibration resistance require
+ * hardware validation; there is no automatic thermal cutoff.
  *
  * @return ESP_ERR_INVALID_ARG for invalid direction, zero steps or null output,
  *         ESP_ERR_INVALID_STATE before initialization, otherwise a driver result.

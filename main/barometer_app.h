@@ -21,8 +21,8 @@ void barometer_app_reset(void);
  * 15 clockwise transitions to establish step 0 (960.0 hPa).
  *
  * Uses the bench-accepted open-loop procedure; there is no position feedback.
- * Each bounded move ends in standby. Any step or standby failure leaves the
- * position unknown and returns the error.
+ * The final coil phase remains energized after success. Any move failure
+ * attempts standby, leaves the position unknown and returns the error.
  */
 esp_err_t barometer_app_home(void);
 
@@ -32,9 +32,9 @@ esp_err_t barometer_app_home(void);
  * Returns the sensor error on a failed read (no movement, position kept),
  * ESP_ERR_INVALID_ARG for a non-finite reading, ESP_ERR_INVALID_STATE when
  * the position is unknown, and otherwise the result of the movement. Within
- * the 2-step deadband no movement is commanded. After movement the driver is
- * put in standby; a standby failure is returned even though the position
- * remains known.
+ * the 2-step deadband no movement is commanded. Successful movement retains
+ * the final coil phase energized; skipped or failed sensor readings do not
+ * release it. A motion failure invalidates the position and attempts standby.
  */
 esp_err_t barometer_app_process_sample(void);
 

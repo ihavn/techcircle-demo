@@ -16,8 +16,9 @@ hardware access belongs in `components/hal_drivers/` (the component name
   After power-up, the firmware shall treat the needle position as unknown until
   homing succeeds. The homing method is to drive counterclockwise toward the
   mechanical zero stop, back off clockwise by 5 degrees, establish that
-  position as zero (`960.0 hPa`), then put the driver in standby (product
-  decision 2026-12-08, replacing the earlier zero-at-stop decision). The
+  position as zero (`960.0 hPa`), then retain powered holding in normal
+  operation (FR-05). The 5-degree back-off decision on 2026-12-08 replaces
+  the earlier zero-at-stop decision. The
   bench-accepted sequence is 1,050 counterclockwise transitions followed by
   15 clockwise transitions, using the continuous-drive profile recorded
   below. Acceptance is based on the user's bench checks on the replacement
@@ -27,7 +28,7 @@ hardware access belongs in `components/hal_drivers/` (the component name
   1/3-degree partial-step resolution; the existing 650-step proposal was
   derived for a different four-state sequence and is not approved for the
   commissioning sequence. Step commands alone do not verify physical motion
-  or stop contact. If homing or standby fails,
+  or stop contact. If homing fails,
   log the error, treat the position as unknown, and inhibit normal needle
   movement until homing succeeds.
 
@@ -57,16 +58,26 @@ hardware access belongs in `components/hal_drivers/` (the component name
   successful step operations. If a motor step fails, treat the position as
   unknown and require successful homing before resuming normal movement.
   The shared bounded-move HAL reports completed transitions so the
-  application can update its count even after a partial move. Full completion
-  with a standby error preserves the position count but reports the error.
+  application can update its count even after a partial move. A reported
+  normal-move error invalidates the position and attempts standby.
 
-- **FR-05 (Standby and holding position):**
-  After a successful movement, place the TB6612FNG in standby (`STBY = 0`) to
-  de-energize the motor. The pointer must remain within the required display
-  tolerance while unpowered; the user reports this check passed on the bench
-  (section 5.4). If
-  standby fails, log the error and do not claim the motor is safely
-  de-energized.
+- **FR-05 (Powered holding and release):**
+  After successful normal homing and pressure movement, leave the final coil
+  phase energized without issuing another transition. Maintain that phase
+  between samples, including the deadband, sensor read errors and invalid
+  pressure readings. This product decision on 2026-12-08 replaces normal
+  standby-after-movement: the user reports that the stationary needle is easy
+  to displace and wants powered holding for boat use immediately, rather than
+  a separate bounded commissioning trial.
+  Commissioning commands and `hal_stepper_step()` still enter standby after
+  completion. `hal_stepper_sleep()` explicitly releases the motor and retains
+  the phase for later resumption. A reported motion failure attempts standby;
+  failure to create the normal sampling task also attempts standby and
+  invalidates position. Log standby failures and do not claim safe
+  de-energization when release fails.
+  Continuous holding temperature/current and boat-vibration retention are
+  **pending validation**, not established by the earlier unpowered bench
+  checks. There is no automatic thermal cutoff or position feedback.
 
 ## 3. Error Handling
 
@@ -110,8 +121,8 @@ configuration must be recorded here.
 
 The Bosch BME680 datasheet lists pressure absolute accuracy of ±0.6 hPa over
 300–1100 hPa at 0–65 °C. This is a sensor specification, not a guarantee of
-end-to-end system or dial accuracy. The accepted needle positioning and
-unpowered-retention tolerance is +/-0.5 hPa relative to commanded pressure.
+end-to-end system or dial accuracy. The accepted needle positioning tolerance is +/-0.5 hPa relative to commanded
+pressure; the previous unpowered-retention bench check used the same tolerance.
 On the 300-degree / 80 hPa scale, this is +/-1.875 degrees. This mechanical
 display tolerance does not claim +/-0.5 hPa absolute pressure accuracy.
 End-to-end system accuracy remains **TBD** until the assembled system is
@@ -181,7 +192,8 @@ range and retention only; it does not close the outstanding electrical checks.
   The user approved extending the normal HAL with
   `hal_stepper_move(direction, steps, completed_steps)`. Both environments
   share the bounded-move implementation; commissioning adds its serial-abort
-  callback wrapper. The normal init/step/sleep functions remain available.
+  callback wrapper and releases on success, while normal moves now retain
+  their final phase (FR-05). The normal init/step/sleep functions remain available.
   Acceleration reduces the delay from 20 ticks to four over 16 transitions;
   deceleration increases it over the final 64 transitions. The slower of
   the two profiles applies where they overlap, so short moves do not reach
@@ -277,12 +289,41 @@ positioning and retention tolerance is +/-0.5 hPa.
 Normal firmware now uses the shared ramped HAL, the 1,050-transition sweep
 plus 15-transition back-off, and the 900-transition pressure scale. It homes
 automatically after successful sensor initialization and then samples on the
-fixed two-second schedule. Motion or homing errors leave the position unknown;
-a standby failure after a fully completed pressure move preserves the count
-but is reported. The normal firmware has no serial abort.
+fixed two-second schedule. Normal moves now retain the final powered phase
+(section 5.5); reported motion or homing errors leave the position unknown
+and attempt standby. The normal firmware has no serial abort.
 
 End-to-end pressure response, assembled-system power-cycle and error tests,
 pressure calibration and the remaining electrical checks are outstanding.
 After upload with the motor isolated, a fresh startup with both supplies
 present is required; completion of an unpowered homing run proves nothing
 about physical needle position.
+
+### 5.5 Powered holding for boat use (2026-12-08)
+
+The user reports that the stationary needle is very easy to move and specifies
+use on a boat. The user explicitly chose immediate normal-firmware holding
+between readings instead of a supervised 60-second commissioning trial.
+FR-05 supersedes the earlier normal standby-after-movement policy; section 5.4
+remains a record of the earlier bench test, not marine qualification.
+
+- Keep the exact final six-state phase energized on successful normal moves,
+  including homing back-off. Do not realign to a different phase or add steps.
+  Depending on phase, one or both coils remain energized.
+- Keep the existing ramp, step count, scale and sampling schedule unchanged.
+  Commissioning retains standby after successful commands and aborts.
+- Software verification: all 42 host tests pass, with measured 100% line
+  and branch coverage on `barometer_scaling.c` and `barometer_app.c`.
+  Both firmware environments build successfully. Normal `esp32dev` firmware
+  with powered holding was uploaded to COM8 on 2026-12-08 with flash data
+  hashes verified. No subsequent physical holding or thermal test result has
+  been reported; upload does not establish hardware acceptance.
+- Holding current, equilibrium motor temperature, supply/enclosure limits
+  and retention at different pointer angles, boat heel and vibration are
+  **pending validation**. No numeric thermal limit or cutoff is inferred.
+  Initial powered operation must be supervised and measured.
+- Holding is not position feedback and cannot guarantee retention against
+  excessive disturbance, gear play or a loose needle-to-shaft attachment.
+  The firmware cannot detect an externally displaced pointer or loss of motor
+  power; remove all power and perform a fresh powered homing run if position
+  is no longer trustworthy.

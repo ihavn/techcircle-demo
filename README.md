@@ -5,6 +5,8 @@ GitHub Copilot in embedded development.
 
 The normal firmware homes the needle on startup, reads the BME680 pressure
 sensor and moves the needle using the bench-accepted drive profile.
+Normal firmware keeps the final coil phase powered between readings to
+provide holding torque for boat use.
 Integrated pressure-driven operation still requires an assembled-system test.
 
 ## Hardware and framework
@@ -45,10 +47,22 @@ pio device monitor
 After sensor initialization, the firmware commands 1,050 CCW transitions,
 then 15 CW transitions to establish zero at 960 hPa. The monitor should show
 pressure readings on a two-second schedule. A move uses the 0-900 transition
-range for 960-1040 hPa, with a two-transition deadband and standby afterward.
+range for 960-1040 hPa, with a two-transition deadband and powered holding
+afterward. Skipped/invalid sensor readings leave that holding phase unchanged.
 Missed sampling intervals are skipped if a long move overruns the schedule.
 Homing is open-loop: software cannot detect lost steps or a missing motor supply.
 Application code lives in `main/`; hardware access is in `components/hal_drivers/`.
+
+**Powered holding is continuous, not a timed trial.** It uses the final drive
+phase without extra steps; depending on phase, one or both coils remain
+energized. Motion timing and the 900-transition scale are unchanged.
+Continuous-hold current, motor temperature and retention under boat vibration
+are not yet validated. Supervise initial operation, measure current and
+temperature, and disconnect motor power if behavior is abnormal. There is no
+automatic thermal cutoff. Holding is lost when motor power is removed; do
+not force the pointer or assume software can detect displacement. Reported
+motion failures attempt standby; commissioning commands still release the
+motor on completion.
 
 ## Printable dial
 

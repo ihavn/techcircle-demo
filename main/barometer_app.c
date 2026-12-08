@@ -56,7 +56,7 @@ esp_err_t barometer_app_home(void)
 
     s_current_step = 0;
     s_position_known = true;
-    ESP_LOGI(TAG, "Homing complete; zero set after clockwise back-off (step 0)");
+    ESP_LOGI(TAG, "Homing complete; zero set after clockwise back-off (step 0); powered holding active");
 
     return ESP_OK;
 }
@@ -90,7 +90,7 @@ esp_err_t barometer_app_process_sample(void)
 
     int32_t delta = target_step - s_current_step;
     if (delta > -BAROMETER_APP_DEADBAND_STEPS && delta < BAROMETER_APP_DEADBAND_STEPS) {
-        /* FR-04: within the deadband; the motor stays in standby. */
+        /* FR-04/FR-05: no transition; retain the powered holding phase. */
         return ESP_OK;
     }
 
@@ -100,14 +100,9 @@ esp_err_t barometer_app_process_sample(void)
     err = hal_stepper_move(direction, steps, &completed_steps);
     s_current_step += direction * (int32_t)completed_steps;
     if (err != ESP_OK) {
-        if (completed_steps < steps) {
-            ESP_LOGE(TAG, "Motor step failed (err %d); position unknown until re-homed",
-                     (int)err);
-            s_position_known = false;
-        } else {
-            ESP_LOGE(TAG, "Motor standby failed (err %d); motor may still be energized",
-                     (int)err);
-        }
+        ESP_LOGE(TAG, "Motor step failed (err %d); position unknown until re-homed",
+                 (int)err);
+        s_position_known = false;
     }
 
     return err;
