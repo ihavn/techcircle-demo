@@ -50,6 +50,18 @@ Missed sampling intervals are skipped if a long move overruns the schedule.
 Homing is open-loop: software cannot detect lost steps or a missing motor supply.
 Application code lives in `main/`; hardware access is in `components/hal_drivers/`.
 
+## Printable dial
+
+The [printable A4 PDF](./docs/dial/barometer-dial-50mm-A4.pdf) and
+[editable SVG](./docs/dial/barometer-dial-50mm-A4.svg) suit a 50 mm
+shaft-centre-to-tip needle. The dial covers 960-1040 hPa clockwise over
+300 degrees, with 1000 hPa at the top, 1 hPa divisions, a 50 mm scale radius
+and a 130 mm outer diameter. Weather labels are decorative, not a forecast.
+
+Print at **100% / Actual size**, not Fit to page, and measure the included
+50 mm check line before mounting. Align the homed, backed-off zero with
+960 hPa.
+
 ## Motor commissioning
 
 The separate `commissioning` environment is for supervised testing only:
