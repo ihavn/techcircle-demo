@@ -1,6 +1,9 @@
 #include "fake_hal_stepper.h"
 
 #include "hal_stepper.h"
+#include "hal_stepper_commissioning.h"
+
+#include <stddef.h>
 
 static int32_t s_step_calls;
 static int32_t s_net_steps;
@@ -70,4 +73,24 @@ esp_err_t hal_stepper_sleep(void)
 {
     ++s_sleep_calls;
     return s_sleep_result;
+}
+
+esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
+                                       esp_err_t (*check_abort)(void))
+{
+    esp_err_t err = ESP_OK;
+    for (uint32_t step = 0U; step < steps; ++step) {
+        if (check_abort != NULL) {
+            err = check_abort();
+            if (err != ESP_OK) {
+                break;
+            }
+        }
+        err = hal_stepper_step(direction);
+        if (err != ESP_OK) {
+            break;
+        }
+    }
+    esp_err_t sleep_err = hal_stepper_sleep();
+    return err != ESP_OK ? err : sleep_err;
 }

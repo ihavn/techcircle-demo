@@ -18,9 +18,11 @@ hardware access belongs in `components/hal_drivers/` (the component name
   mechanical zero stop, back off clockwise by 5 degrees, establish that
   position as zero (`960.0 hPa`), then put the driver in standby (product
   decision 2026-12-08, replacing the earlier zero-at-stop decision). The
-  sweep count, back-off count and timing are **pending validation** against
-  the exact motor variant, drive sequence, coil wiring, stop behavior and
-  dial mechanics. The X27 datasheet describes a 315-degree internal stop and
+  bench-accepted sequence is 1,050 counterclockwise transitions followed by
+  15 clockwise transitions, using the continuous-drive profile recorded
+  below. Acceptance is based on the user's bench checks on the replacement
+  motor (section 5.4); normal firmware integration remains outstanding.
+  The X27 datasheet describes a 315-degree internal stop and
   1/3-degree partial-step resolution; the existing 650-step proposal was
   derived for a different four-state sequence and is not approved for the
   commissioning sequence. Step commands alone do not verify physical motion
@@ -37,17 +39,16 @@ hardware access belongs in `components/hal_drivers/` (the component name
   catch-up reads.
 
 - **FR-03 (Pressure-to-dial mapping):**
-  The proposed mapping is `960.0 hPa` to step `0` and `1040.0 hPa` to step
-  `600`, using:
+  The mapping is `960.0 hPa` to step `0` and `1040.0 hPa` to step
+  `900`, using the bench-accepted 300-degree range:
 
   ```text
-  target_step = clamp((int32_t)((pressure_hpa - 960.0f) * 7.5f), 0, 600)
+  target_step = clamp((int32_t)((pressure_hpa - 960.0f) * 11.25f), 0, 900)
   ```
 
   The integer conversion truncates toward zero, as specified by the C cast.
-  The mapping and 600-step travel are **pending validation** against the actual
-  motor drive mode and dial mechanics. Do not energize the motor using this
-  range until its safe travel has been confirmed. Reject non-finite pressure
+  This replaces the legacy 600-step proposal; the normal application still
+  requires this mapping to be implemented and tested. Reject non-finite pressure
   readings as invalid; do not convert or move for an invalid reading.
 
 - **FR-04 (Deadband and position tracking):**
@@ -59,7 +60,8 @@ hardware access belongs in `components/hal_drivers/` (the component name
 - **FR-05 (Standby and holding position):**
   After a successful movement, place the TB6612FNG in standby (`STBY = 0`) to
   de-energize the motor. The pointer must remain within the required display
-  tolerance while unpowered; this behavior requires hardware validation. If
+  tolerance while unpowered; the user reports this check passed on the bench
+  (section 5.4). If
   standby fails, log the error and do not claim the motor is safely
   de-energized.
 
@@ -105,9 +107,12 @@ configuration must be recorded here.
 
 The Bosch BME680 datasheet lists pressure absolute accuracy of ±0.6 hPa over
 300–1100 hPa at 0–65 °C. This is a sensor specification, not a guarantee of
-end-to-end system or dial accuracy. Pressure display tolerance and system
-accuracy remain **TBD** until the motor scale is validated and the assembled
-system is calibrated.
+end-to-end system or dial accuracy. The accepted needle positioning and
+unpowered-retention tolerance is +/-0.5 hPa relative to commanded pressure.
+On the 300-degree / 80 hPa scale, this is +/-1.875 degrees. This mechanical
+display tolerance does not claim +/-0.5 hPa absolute pressure accuracy.
+End-to-end system accuracy remains **TBD** until the assembled system is
+calibrated against a pressure reference.
 
 The sensor datasheet operating limits are -40–85 °C and 300–1100 hPa. The
 supported operating environment of the complete assembly remains **TBD** until
@@ -151,7 +156,11 @@ wiring, not assembled-board behavior.
 - **HW-05 / HW-06:** Version 3 shows I2C pull-ups and C4 = 0.1 uF.
   Verify the fitted components and bus operation.
 
-### 5.3 Still requires bench validation
+### 5.3 Commissioning history and remaining checks
+
+The entries below include earlier unvalidated trials. The later user-reported
+acceptance in section 5.4 supersedes their pending status for motor homing,
+range and retention only; it does not close the outstanding electrical checks.
 
 - **Commissioning decision (2026-12-07):** A supervised, manually controlled
   motor test may be used to measure unvalidated motion parameters; those
@@ -163,19 +172,37 @@ wiring, not assembled-board behavior.
   and record observations before using them as validated parameters.
 - The commissioning build uses serial commands and the X27 six-state
   sequence. `step+` and `step-` request one transition; `step+10` and
-  `step-10` request ten. Each transition energizes a phase for a nominal
-  100 ms before standby (plus FreeRTOS tick/scheduling overhead).
-  Initial alignment may cause movement beyond a single transition. Physical
-  displacement, direction, timing and stop behavior are not yet validated.
+  `step-10` request ten. Single-step commands return to standby after about
+  20 ms. Bounded moves keep the coils energized between transitions and
+  enter standby at completion, abort or a reported motion error.
+  The commissioning-only bounded-move HAL extension is approved for this
+  trial; the normal three-function HAL interface is unchanged.
+  Acceleration reduces the delay from 20 ticks to four over 16 transitions;
+  deceleration increases it over the final 64 transitions. The slower of
+  the two profiles applies where they overlap, so short moves do not reach
+  cruise speed. This shortens the original 64-transition acceleration while
+  preserving cruise speed and the braking profile.
+  The commissioning build uses a 1 kHz FreeRTOS tick; the normal build stays
+  at 100 Hz. Four ticks target roughly 100 degrees/second (nominally 83 at
+  four full milliseconds per transition), with tick/scheduling overhead.
+  The user reports acceptance of this continuous-drive profile in section 5.4.
+  Initial alignment may cause movement beyond a single transition.
 - Batch commands require supervision and shall not detect or establish home.
   The former `home-` command is not supported. No serial stop is processed
   during a batch.
 - The user selected a supervised commissioning-only `home-test` trial of
   1,050 counterclockwise transitions followed by 15 clockwise transitions.
-  Serial input aborts the trial between transitions; an abort or error stops
-  the command processor. There is no stop or movement detection, and neither
+  Serial input other than CR or LF aborts the trial between transitions; line
+  endings alone shall not abort. An abort or error stops the command
+  processor. There is no stop or movement detection, and neither
   successful completion nor the back-off count verifies zero. These test
-  counts are not approved for normal operation.
+  counts are bench-accepted as recorded in section 5.4; normal operation
+  still requires firmware integration and end-to-end testing.
+- The supervised `home-300` command performs the same homing trial and then
+  900 additional clockwise transitions, nominally 300 degrees from candidate
+  zero. Abort and error handling apply throughout; the range motion shall not
+  start if the sweep or back-off fails. Normal startup homing and
+  pressure-driven movement remain disabled.
 - The user reports checked wiring, 266 ohms for each motor coil, 3.3 V driver
   VCC, 5 V VM, and STBY measured at 0 V. These are reported bench observations,
   not independent verification of the full assembly or motor behavior.
@@ -195,6 +222,21 @@ wiring, not assembled-board behavior.
   about 3 degrees, and reported that one `step+10` batch returned it
   approximately to its original mark. This observation does not validate step
   angle, travel, homing, or repeatability across the complete range.
+- After the serial line-ending fix on 2026-12-08, the user reported a
+  completed `home-test` with visible clockwise back-off. After moving away
+  with `step+10` and repeating the trial, the needle approximately matched
+  the candidate-zero mark, again with visible back-off. This is a reported
+  near-zero repeatability check, not validation from the full travel range
+  or a measured angular tolerance. Usable dial travel remains unvalidated.
+- At the earlier nominal 100 ms timing, the user reported normal clockwise
+  movement to about 30 degrees after 90 transitions from candidate zero and
+  about 60 degrees after 180 transitions. The full 900-transition range and
+  the faster timing remain unvalidated.
+- The user reported that the combined `home-300` trial worked as expected at
+  the nominal 20 ms hold (three ticks at 100 Hz). No precise full-range angle
+  or repeatability measurement was recorded. The next commissioning trial
+  shortens the hold to nominal 10 ms (two ticks); this rate has not yet been
+  tested on hardware.
 - Degrees per transition of the four-state sequence. The X27 datasheet
   documents only the six-state partial-step mode (1/3 deg); 0.5 deg per
   four-state transition is a derived figure. The 600-step scale (300 deg) and
@@ -210,6 +252,24 @@ wiring, not assembled-board behavior.
   bus voltage and 100 kHz operation, C4 value, and decoupling placement.
   Check USB and buck-converter power interaction for the actual ESP32 board.
 
-The step count, direction, pressure scale, and pointer-retention behavior in
-this specification remain proposals until the above items are resolved and
-the measurements recorded here.
+### 5.4 User-reported motor bench acceptance (2026-12-08)
+
+The user confirmed completion of homing repeatability checks from several
+starting positions, including the 300-degree end, plus full-range measurement,
+clearance from the opposite stop and unpowered pointer retention. The accepted
+positioning and retention tolerance is +/-0.5 hPa.
+
+- Homing: 1,050 counterclockwise transitions, then 15 clockwise transitions
+  to the zero reference (nominal 5-degree back-off).
+- Display range: 900 clockwise transitions from zero, nominally 300 degrees.
+- Motion: continuous six-state drive at 1 kHz FreeRTOS tick rate, delay from
+  20 ticks to four over 16 acceleration transitions, braking over the final
+  64 transitions, with standby at the end of each bounded move.
+- Evidence: user-reported bench pass; detailed measurement records, cycle
+  counts and environmental test conditions were not supplied. This is not
+  independent verification or qualification across all operating conditions.
+
+Normal firmware still contains the legacy homing and scaling logic and a
+disabled motor HAL. Integration, end-to-end pressure response, power-cycle and
+error tests, pressure calibration and the remaining electrical checks are
+outstanding.

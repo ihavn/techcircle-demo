@@ -12,52 +12,41 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal_stepper.h"
+#include "hal_stepper_commissioning.h"
 
 static const char *TAG = "commissioning";
 
 #define COMMISSIONING_BATCH_STEPS 10U
 #define COMMISSIONING_HOME_SWEEP_STEPS 1050U
 #define COMMISSIONING_HOME_BACKOFF_STEPS 15U
+#define COMMISSIONING_RANGE_STEPS 900U
 
-static void commissioning_attempt_sleep(void)
+static esp_err_t commissioning_check_abort(void)
 {
-    esp_err_t err = hal_stepper_sleep();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to put stepper in standby: %s", esp_err_to_name(err));
+    char ch;
+    ssize_t count;
+    do {
+        count = read(STDIN_FILENO, &ch, 1);
+    } while (count > 0 && (ch == '\r' || ch == '\n'));
+    if (count > 0) {
+        ESP_LOGW(TAG, "Trial stopped by serial input; restart required");
+        return ESP_ERR_INVALID_STATE;
     }
+    if (count == 0 || (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+        ESP_LOGE(TAG, "Serial input unavailable; stopping trial");
+        return ESP_ERR_INVALID_STATE;
+    }
+    return ESP_OK;
 }
 
 static esp_err_t commissioning_run_steps(int8_t direction, uint32_t steps, bool cancellable)
 {
-    for (uint32_t step = 0U; step < steps; ++step) {
-        if (cancellable) {
-            char ch;
-            ssize_t count = read(STDIN_FILENO, &ch, 1);
-            if (count > 0) {
-                ESP_LOGW(TAG, "Trial stopped by serial input; restart required");
-                commissioning_attempt_sleep();
-                return ESP_ERR_INVALID_STATE;
-            }
-            if (count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
-                ESP_LOGE(TAG, "Serial input unavailable; stopping trial");
-                commissioning_attempt_sleep();
-                return ESP_ERR_INVALID_STATE;
-            }
-        }
-
-        esp_err_t err = hal_stepper_step(direction);
-        if (err != ESP_OK) {
-            ESP_LOGE(TAG, "Stepper command failed at step %u: %s",
-                     (unsigned int)(step + 1U), esp_err_to_name(err));
-            commissioning_attempt_sleep();
-            return err;
-        }
-        if (cancellable && (step + 1U) % 100U == 0U) {
-            ESP_LOGI(TAG, "Trial progress: %u of %u steps",
-                     (unsigned int)(step + 1U), (unsigned int)steps);
-        }
+    esp_err_t err = hal_stepper_commissioning_move(direction, steps,
+                               cancellable ? commissioning_check_abort : NULL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Commissioning move failed: %s", esp_err_to_name(err));
     }
-    return ESP_OK;
+    return err;
 }
 
 void app_main(void)
@@ -73,7 +62,7 @@ void app_main(void)
         ESP_LOGE(TAG, "Cannot configure serial input (errno %d)", errno);
         return;
     }
-    ESP_LOGW(TAG, "Commands: step+, step-, step+10, step-10, home-test");
+    ESP_LOGW(TAG, "Commands: step+, step-, step+10, step-10, home-test, home-300");
     ESP_LOGW(TAG, "Initial alignment can move the pointer; normal homing is disabled");
 
     char command[10];
@@ -110,6 +99,7 @@ void app_main(void)
         int8_t direction = 0;
         uint32_t steps = 1U;
         bool home_test = false;
+        bool range_test = false;
         if (!overflow && strcmp(command, "step+") == 0) {
             direction = 1;
         } else if (!overflow && strcmp(command, "step-") == 0) {
@@ -120,10 +110,12 @@ void app_main(void)
         } else if (!overflow && strcmp(command, "step-10") == 0) {
             direction = -1;
             steps = COMMISSIONING_BATCH_STEPS;
-        } else if (!overflow && strcmp(command, "home-test") == 0) {
+        } else if (!overflow && (strcmp(command, "home-test") == 0
+                                || strcmp(command, "home-300") == 0)) {
             direction = -1;
             steps = COMMISSIONING_HOME_SWEEP_STEPS;
             home_test = true;
+            range_test = strcmp(command, "home-300") == 0;
         } else if (length != 0 || overflow) {
             ESP_LOGW(TAG, "Unknown command; no movement requested");
         }
@@ -132,7 +124,7 @@ void app_main(void)
         if (direction != 0) {
             ESP_LOGW(TAG, "Executing %u step(s); observe pointer", (unsigned int)steps);
             if (home_test) {
-                ESP_LOGW(TAG, "Trial only: no stop detection. Send any character to abort.");
+                ESP_LOGW(TAG, "Trial only: no stop detection. Send x to abort (Enter is ignored).");
             }
             err = commissioning_run_steps(direction, steps, home_test);
             if (err != ESP_OK) {
@@ -146,6 +138,15 @@ void app_main(void)
                     return;
                 }
                 ESP_LOGW(TAG, "Trial finished; stop contact and zero are not verified");
+                if (range_test) {
+                    ESP_LOGW(TAG, "Range trial: %u clockwise steps (nominal 300 degrees)",
+                             (unsigned int)COMMISSIONING_RANGE_STEPS);
+                    err = commissioning_run_steps(1, COMMISSIONING_RANGE_STEPS, true);
+                    if (err != ESP_OK) {
+                        return;
+                    }
+                    ESP_LOGW(TAG, "Range trial finished; physical travel requires measurement");
+                }
             }
             ESP_LOGI(TAG, "Command completed; driver in standby");
         }

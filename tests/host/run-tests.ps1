@@ -47,8 +47,8 @@ Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $fakesDir 'fa
 Compile-Object @('-I', $UnityDir) $unitySource $objects.unity
 Compile-Object @('-I', (Join-Path $repoRoot 'main'), '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_barometer_scaling.c') $objects.testScaling
 Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_barometer_app.c') $objects.testApp
-Compile-Object @('-DBAROMETER_COMMISSIONING', '-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $repoRoot 'components\hal_drivers\hal_stepper.c') $objects.stepper
-Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_hal_stepper_commissioning.c') $objects.testStepper
+Compile-Object @('-DBAROMETER_COMMISSIONING', '-DconfigTICK_RATE_HZ=1000', '-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $repoRoot 'components\hal_drivers\hal_stepper.c') $objects.stepper
+Compile-Object @('-DconfigTICK_RATE_HZ=1000', '-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_hal_stepper_commissioning.c') $objects.testStepper
 Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_commissioning_commands.c') $objects.testCommands
 
 $scalingExe = Join-Path $buildDir 'barometer_tests.exe'

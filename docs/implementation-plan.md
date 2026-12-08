@@ -92,22 +92,42 @@ described in the specification; host tests alone do not validate movement.
   scale on hardware before validation.
 - The separate `commissioning` PlatformIO environment accepts `step+` and
   `step-` for single transitions and `step+10` and `step-10` for supervised
-  ten-transition batches; it never starts automatic homing. Each transition
-  energizes a phase for a nominal 100 ms and returns to standby. Initial
-  alignment can move the pointer by more than one transition.
+  ten-transition batches; it never starts automatic homing. An approved
+  commissioning-only bounded-move HAL extension holds the coils between
+  transitions and ramps the delay from 20 ticks toward four over 16
+  transitions, braking over the final 64 before entering standby.
+  The commissioning tick is 1 kHz; normal firmware remains
+  at 100 Hz. The user reports bench acceptance of this continuous-drive profile.
+  Initial alignment can move the pointer by more than one transition.
 - The supervised `home-test` trial requests 1,050 counterclockwise and 15
   clockwise transitions; it accepts serial abort between transitions but
   cannot detect the stop or establish a validated zero. It was built and
-  uploaded on 2026-12-08; no physical trial result has been recorded yet.
+  uploaded on 2026-12-08. After the serial line-ending fix, the user observed
+  clockwise back-off and an approximate return to a candidate-zero mark after
+  moving away with `step+10` and repeating the trial. The user subsequently
+  confirmed full-range homing repeatability, range and retention checks
+  against a +/-0.5 hPa display tolerance (specification section 5.4).
+- `home-300` combines the homing trial with another 900 clockwise
+  transitions (nominal 300 degrees), with serial abort throughout. At the
+  earlier nominal 100 ms timing, the user observed about 30 degrees after
+  90 transitions and 60 degrees after 180. The user reports that the combined
+  trial with the final faster profile passed. Detailed measurement records
+  and environmental conditions were not supplied.
 - **Status:** The user replaced a motor with a broken gear and reports that
   the replacement moves clockwise with `step+` and counterclockwise with
-  `step-`. Displacement, stop position and homing remain unvalidated.
+  `step-`. Motor bench checks are reported passed; normal firmware integration
+  and remaining electrical checks are still outstanding.
 
 ## 7. Validate motor behavior
 
 - Measure direction, degrees per transition, safe timing, usable travel,
   homing direction and count, and zero repeatability.
 - Define the display tolerance and check pointer retention in standby.
+- **Status:** User reports homing repeatability from several positions,
+  including the far end, the 300-degree / 900-transition range, opposite-stop
+  clearance and unpowered retention checks passed. Accepted mechanical
+  display tolerance: +/-0.5 hPa (+/-1.875 degrees). This is not an absolute
+  sensor-accuracy claim. See specification section 5.4 for scope and limits.
 - Record board revision, motor markings, supply conditions, measurements, and
   pass/fail results in the specification. Resolve complete-assembly operating
   conditions and system accuracy.
@@ -116,6 +136,10 @@ described in the specification; host tests alone do not validate movement.
 
 - Use only validated motor parameters; require successful homing before
   normal position-based movement.
+- **Next:** Replace the legacy 650-step homing and 600-step mapping with the
+  bench-accepted sweep, back-off and 900-step scale. Integrate the continuous
+  drive/ramp without weakening error handling or enabling automatic movement
+  before integration testing.
 - Run the host tests and report measured line and branch coverage against the
   >85% goal. Build the target with PlatformIO.
 - Validate the assembled sensor and motor together, including error handling

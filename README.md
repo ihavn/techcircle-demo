@@ -49,23 +49,38 @@ Isolate the motor or motor supply during upload. The firmware cannot guarantee
 STBY is low during reset or power-up; use a verified hardware interlock to
 hold STBY low before reconnecting the motor with power off. Check STBY after
 power-up. Serial commands `step+` and `step-`, followed by Enter, select a
-single phase and return to standby after a nominal 100 ms.
+single phase and return to standby after about 20 ms.
 Commands `step+10` and `step-10` perform ten transitions in the selected
-direction, returning to standby between transitions and after the batch. Send
+direction, keeping the coils energized between transitions and returning to
+standby after the batch. The commissioning-only bounded-move HAL ramps from
+a 20-tick delay toward a four-tick cruise delay over 16 transitions and slows
+over the final 64 transitions; short moves use only part of the ramp.
+The commissioning build uses a
+1 kHz FreeRTOS tick; the normal build remains at 100 Hz. Cruise is roughly
+100 degrees/second (nominally 83 with four full milliseconds per transition),
+subject to tick phase, scheduling and actual motor movement. Bench acceptance
+is recorded below. Send
 one command at a time and wait for `Command completed` before sending another.
 There is no stop detection or serial stop during a batch: observe the pointer
 and disconnect motor power if movement or noise becomes abnormal. The former
 `home-` sweep is not supported. These commands do not establish home or enable
 normal pressure-based movement.
 `home-test` is a supervised trial: it requests 1,050 counterclockwise
-transitions followed by 15 clockwise transitions. It does not detect the stop
-or verify zero. Serial input aborts between transitions and leaves the command
-processor stopped until reset; disconnect motor power for an immediate stop.
-Isolate the motor during any reset or upload, as described above. These counts
-and the 5-degree back-off are not yet validated on the hardware.
+transitions followed by 15 clockwise transitions. `home-300` runs that same
+trial, then requests another 900 clockwise transitions (nominally 300 degrees
+from the candidate zero). Always supervise the full sequence. Neither command detects the
+stop or verifies zero. Send `x` to abort between transitions; any character other than
+CR or LF aborts, and line endings are ignored during the trial. An abort leaves
+the command processor stopped until reset; disconnect motor power for an
+immediate stop.
+Isolate the motor during any reset or upload, as described above. Bench
+acceptance of these counts and the back-off does not add physical feedback.
 Initial alignment can move the pointer by more than one transition; monitor
-it and stop if behavior is unexpected. Neither motor travel nor homing is
-validated. The normal environment remains the default.
+it and stop if behavior is unexpected. The user reports that motor homing,
+range, final motion profile and unpowered retention passed bench checks at
+a +/-0.5 hPa mechanical display tolerance; see specification section 5.4.
+Normal firmware integration is still outstanding. The normal environment
+remains the default with motor movement disabled.
 
 ## Host tests
 

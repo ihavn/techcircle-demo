@@ -24,8 +24,10 @@ esp_err_t hal_stepper_init(void);
  * @brief Execute one step transition in the given direction.
  *
  * In the commissioning build, energizes the selected phase for approximately
- * 100 ms before returning to standby. Initial alignment can move the pointer
- * by more than one transition, and actual movement is not yet validated.
+ * 19 ms (plus tick/scheduling overhead) before returning to standby. This
+ * commissioning timing is pending hardware validation. Initial alignment can
+ * move the pointer by more than one transition, and actual movement is not
+ * yet validated.
  *
  * @param[in] direction +1 or -1; the mapping of sign to needle direction
  *            requires hardware validation.

@@ -135,6 +135,25 @@ void test_serial_input_aborts_trial_before_backoff(void)
     TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
 }
 
+void test_trailing_line_endings_do_not_abort_trial(void)
+{
+    serial_input = "home-test\r\n\r\n\n";
+    serial_idle_reads = 1065U;
+    app_main();
+
+    TEST_ASSERT_EQUAL_INT32(1065, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-1035, fake_hal_stepper_net_steps());
+}
+
+void test_abort_after_line_endings_stops_before_first_step(void)
+{
+    serial_input = "home-test\n\r\nx\n";
+    app_main();
+
+    TEST_ASSERT_EQUAL_INT32(0, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
+}
+
 void test_trial_input_closure_stops_motion(void)
 {
     serial_input = "home-test\n";
@@ -154,7 +173,41 @@ void test_backoff_failure_stops_trial_and_attempts_standby(void)
 
     TEST_ASSERT_EQUAL_INT32(1053, fake_hal_stepper_step_calls());
     TEST_ASSERT_EQUAL_INT32(-1048, fake_hal_stepper_net_steps());
-    TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
+    TEST_ASSERT_EQUAL_INT32(2, fake_hal_stepper_sleep_calls());
+}
+
+void test_combined_trial_homes_then_moves_900_clockwise_steps(void)
+{
+    serial_input = "home-300\r\n\n";
+    serial_idle_reads = 1965U;
+    app_main();
+
+    TEST_ASSERT_EQUAL_INT32(1965, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-135, fake_hal_stepper_net_steps());
+}
+
+void test_combined_trial_abort_during_range_stops_further_steps(void)
+{
+    serial_input = "home-300\n";
+    serial_idle_reads = 1070U;
+    serial_after_idle = "x\n";
+    app_main();
+
+    TEST_ASSERT_EQUAL_INT32(1070, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-1030, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(3, fake_hal_stepper_sleep_calls());
+}
+
+void test_combined_trial_backoff_failure_prevents_range_motion(void)
+{
+    fake_hal_stepper_fail_step_at(1053, ESP_FAIL);
+    serial_input = "home-300\n";
+    serial_idle_reads = 1965U;
+    app_main();
+
+    TEST_ASSERT_EQUAL_INT32(1053, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-1048, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(2, fake_hal_stepper_sleep_calls());
 }
 
 int main(void)
@@ -165,7 +218,12 @@ int main(void)
     RUN_TEST(test_step_failure_stops_batch_and_attempts_standby);
     RUN_TEST(test_home_trial_sweeps_then_backs_off);
     RUN_TEST(test_serial_input_aborts_trial_before_backoff);
+    RUN_TEST(test_trailing_line_endings_do_not_abort_trial);
+    RUN_TEST(test_abort_after_line_endings_stops_before_first_step);
     RUN_TEST(test_trial_input_closure_stops_motion);
     RUN_TEST(test_backoff_failure_stops_trial_and_attempts_standby);
+    RUN_TEST(test_combined_trial_homes_then_moves_900_clockwise_steps);
+    RUN_TEST(test_combined_trial_abort_during_range_stops_further_steps);
+    RUN_TEST(test_combined_trial_backoff_failure_prevents_range_motion);
     return UNITY_END();
 }
