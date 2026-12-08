@@ -17,14 +17,12 @@
 void barometer_app_reset(void);
 
 /*
- * Legacy host-tested homing proposal: drives toward the mechanical stop and
- * establishes step 0 at the stop. This does not implement the current FR-01
- * requirement to back off by 5 degrees.
+ * Drives 1050 transitions counterclockwise toward the stop, then backs off
+ * 15 clockwise transitions to establish step 0 (960.0 hPa).
  *
- * Do not enable this for hardware operation. The normal stepper HAL remains
- * disabled until a validated homing procedure replaces this proposal. On any
- * step or standby failure the position remains unknown and the error is
- * returned.
+ * Uses the bench-accepted open-loop procedure; there is no position feedback.
+ * Each bounded move ends in standby. Any step or standby failure leaves the
+ * position unknown and returns the error.
  */
 esp_err_t barometer_app_home(void);
 

@@ -11,6 +11,7 @@ static int32_t s_sleep_calls;
 static int32_t s_fail_step_at;
 static esp_err_t s_step_fail_err;
 static esp_err_t s_sleep_result;
+static int32_t s_sleep_fail_at;
 
 void fake_hal_stepper_reset(void)
 {
@@ -20,6 +21,7 @@ void fake_hal_stepper_reset(void)
     s_fail_step_at = 0;
     s_step_fail_err = ESP_OK;
     s_sleep_result = ESP_OK;
+    s_sleep_fail_at = 0;
 }
 
 void fake_hal_stepper_fail_step_at(int32_t call_number, esp_err_t err)
@@ -30,6 +32,13 @@ void fake_hal_stepper_fail_step_at(int32_t call_number, esp_err_t err)
 
 void fake_hal_stepper_set_sleep_result(esp_err_t err)
 {
+    s_sleep_result = err;
+    s_sleep_fail_at = 0;
+}
+
+void fake_hal_stepper_fail_sleep_at(int32_t call_number, esp_err_t err)
+{
+    s_sleep_fail_at = call_number;
     s_sleep_result = err;
 }
 
@@ -72,12 +81,13 @@ esp_err_t hal_stepper_step(int8_t direction)
 esp_err_t hal_stepper_sleep(void)
 {
     ++s_sleep_calls;
-    return s_sleep_result;
+    return s_sleep_fail_at == 0 || s_sleep_calls == s_sleep_fail_at ? s_sleep_result : ESP_OK;
 }
 
-esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
-                                       esp_err_t (*check_abort)(void))
+static esp_err_t fake_move(int8_t direction, uint32_t steps, uint32_t *completed_steps,
+                           esp_err_t (*check_abort)(void))
 {
+    *completed_steps = 0U;
     esp_err_t err = ESP_OK;
     for (uint32_t step = 0U; step < steps; ++step) {
         if (check_abort != NULL) {
@@ -90,7 +100,20 @@ esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
         if (err != ESP_OK) {
             break;
         }
+        ++*completed_steps;
     }
     esp_err_t sleep_err = hal_stepper_sleep();
     return err != ESP_OK ? err : sleep_err;
+}
+
+esp_err_t hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps)
+{
+    return fake_move(direction, steps, completed_steps, NULL);
+}
+
+esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
+                                       esp_err_t (*check_abort)(void))
+{
+    uint32_t completed_steps;
+    return fake_move(direction, steps, &completed_steps, check_abort);
 }

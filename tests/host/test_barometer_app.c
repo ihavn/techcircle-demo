@@ -27,13 +27,13 @@ static void home_successfully(void)
     fake_hal_stepper_reset();
 }
 
-void test_homing_drives_to_stop_and_sleeps(void)
+void test_homing_drives_to_stop_backs_off_and_sleeps(void)
 {
     TEST_ASSERT_EQUAL(ESP_OK, barometer_app_home());
 
-    TEST_ASSERT_EQUAL_INT32(650, fake_hal_stepper_step_calls());
-    TEST_ASSERT_EQUAL_INT32(-650, fake_hal_stepper_net_steps());
-    TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
+    TEST_ASSERT_EQUAL_INT32(1065, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-1035, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(2, fake_hal_stepper_sleep_calls());
     TEST_ASSERT_TRUE(barometer_app_position_known());
     TEST_ASSERT_EQUAL_INT32(0, barometer_app_current_step());
 }
@@ -56,19 +56,50 @@ void test_homing_standby_failure_leaves_position_unknown(void)
     TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_home());
 
     TEST_ASSERT_FALSE(barometer_app_position_known());
+    TEST_ASSERT_EQUAL_INT32(1050, fake_hal_stepper_step_calls());
+}
+
+void test_homing_backoff_failure_leaves_position_unknown(void)
+{
+    fake_hal_stepper_fail_step_at(1053, ESP_FAIL);
+
+    TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_home());
+    TEST_ASSERT_FALSE(barometer_app_position_known());
+    TEST_ASSERT_EQUAL_INT32(1053, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(-1048, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(2, fake_hal_stepper_sleep_calls());
+}
+
+void test_homing_backoff_standby_failure_leaves_position_unknown(void)
+{
+    fake_hal_stepper_fail_sleep_at(2, ESP_FAIL);
+
+    TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_home());
+    TEST_ASSERT_FALSE(barometer_app_position_known());
+    TEST_ASSERT_EQUAL_INT32(1065, fake_hal_stepper_step_calls());
+}
+
+void test_homing_motion_failure_preserves_primary_error_when_standby_fails(void)
+{
+    fake_hal_stepper_fail_step_at(10, ESP_ERR_TIMEOUT);
+    fake_hal_stepper_set_sleep_result(ESP_FAIL);
+
+    TEST_ASSERT_EQUAL(ESP_ERR_TIMEOUT, barometer_app_home());
+    TEST_ASSERT_FALSE(barometer_app_position_known());
+    TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
 }
 
 void test_sample_moves_needle_up_and_sleeps(void)
 {
     home_successfully();
-    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 300 */
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 450 */
 
     TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
 
-    TEST_ASSERT_EQUAL_INT32(300, fake_hal_stepper_step_calls());
-    TEST_ASSERT_EQUAL_INT32(300, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(450, fake_hal_stepper_step_calls());
+    TEST_ASSERT_EQUAL_INT32(450, fake_hal_stepper_net_steps());
     TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
-    TEST_ASSERT_EQUAL_INT32(300, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(450, barometer_app_current_step());
     TEST_ASSERT_TRUE(barometer_app_position_known());
 }
 
@@ -76,13 +107,13 @@ void test_sample_moves_needle_down(void)
 {
     home_successfully();
     fake_hal_bme680_set_read_result(ESP_OK, 1000.0f);
-    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* to step 300 */
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* to step 450 */
     fake_hal_stepper_reset();
 
     fake_hal_bme680_set_read_result(ESP_OK, 960.0f); /* target step 0 */
     TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
 
-    TEST_ASSERT_EQUAL_INT32(-300, fake_hal_stepper_net_steps());
+    TEST_ASSERT_EQUAL_INT32(-450, fake_hal_stepper_net_steps());
     TEST_ASSERT_EQUAL_INT32(0, barometer_app_current_step());
 }
 
@@ -90,29 +121,29 @@ void test_deadband_blocks_single_step_difference(void)
 {
     home_successfully();
     fake_hal_bme680_set_read_result(ESP_OK, 1000.0f);
-    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* at step 300 */
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* at step 450 */
     fake_hal_stepper_reset();
 
-    fake_hal_bme680_set_read_result(ESP_OK, 1000.2f); /* target step 301 */
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.1f); /* target step 451 */
     TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
 
     TEST_ASSERT_EQUAL_INT32(0, fake_hal_stepper_step_calls());
     TEST_ASSERT_EQUAL_INT32(0, fake_hal_stepper_sleep_calls());
-    TEST_ASSERT_EQUAL_INT32(300, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(450, barometer_app_current_step());
 }
 
 void test_two_step_difference_moves(void)
 {
     home_successfully();
     fake_hal_bme680_set_read_result(ESP_OK, 1000.0f);
-    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* at step 300 */
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample()); /* at step 450 */
     fake_hal_stepper_reset();
 
-    fake_hal_bme680_set_read_result(ESP_OK, 1000.3f); /* target step 302 */
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.2f); /* target step 452 */
     TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
 
     TEST_ASSERT_EQUAL_INT32(2, fake_hal_stepper_net_steps());
-    TEST_ASSERT_EQUAL_INT32(302, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(452, barometer_app_current_step());
 }
 
 void test_read_failure_keeps_position_and_motor_idle(void)
@@ -152,7 +183,7 @@ void test_movement_inhibited_until_homed(void)
 void test_step_failure_invalidates_position_and_attempts_standby(void)
 {
     home_successfully();
-    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 300 */
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 450 */
     fake_hal_stepper_fail_step_at(5, ESP_FAIL);
 
     TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_process_sample());
@@ -170,21 +201,54 @@ void test_step_failure_invalidates_position_and_attempts_standby(void)
 void test_standby_failure_after_move_is_reported_but_position_kept(void)
 {
     home_successfully();
-    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 300 */
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f); /* target step 450 */
     fake_hal_stepper_set_sleep_result(ESP_FAIL);
 
     TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_process_sample());
 
     TEST_ASSERT_TRUE(barometer_app_position_known());
-    TEST_ASSERT_EQUAL_INT32(300, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(450, barometer_app_current_step());
+}
+
+void test_pressure_extremes_use_full_900_step_range(void)
+{
+    home_successfully();
+    fake_hal_bme680_set_read_result(ESP_OK, 1045.0f);
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
+    TEST_ASSERT_EQUAL_INT32(900, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(900, fake_hal_stepper_net_steps());
+
+    fake_hal_stepper_reset();
+    fake_hal_bme680_set_read_result(ESP_OK, 955.0f);
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
+    TEST_ASSERT_EQUAL_INT32(0, barometer_app_current_step());
+    TEST_ASSERT_EQUAL_INT32(-900, fake_hal_stepper_net_steps());
+}
+
+void test_partial_counterclockwise_move_updates_count_then_invalidates_position(void)
+{
+    home_successfully();
+    fake_hal_bme680_set_read_result(ESP_OK, 1000.0f);
+    TEST_ASSERT_EQUAL(ESP_OK, barometer_app_process_sample());
+    fake_hal_stepper_reset();
+    fake_hal_stepper_fail_step_at(3, ESP_FAIL);
+    fake_hal_bme680_set_read_result(ESP_OK, 960.0f);
+
+    TEST_ASSERT_EQUAL(ESP_FAIL, barometer_app_process_sample());
+    TEST_ASSERT_EQUAL_INT32(448, barometer_app_current_step());
+    TEST_ASSERT_FALSE(barometer_app_position_known());
+    TEST_ASSERT_EQUAL_INT32(1, fake_hal_stepper_sleep_calls());
 }
 
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_homing_drives_to_stop_and_sleeps);
+    RUN_TEST(test_homing_drives_to_stop_backs_off_and_sleeps);
     RUN_TEST(test_homing_step_failure_leaves_position_unknown);
     RUN_TEST(test_homing_standby_failure_leaves_position_unknown);
+    RUN_TEST(test_homing_backoff_failure_leaves_position_unknown);
+    RUN_TEST(test_homing_backoff_standby_failure_leaves_position_unknown);
+    RUN_TEST(test_homing_motion_failure_preserves_primary_error_when_standby_fails);
     RUN_TEST(test_sample_moves_needle_up_and_sleeps);
     RUN_TEST(test_sample_moves_needle_down);
     RUN_TEST(test_deadband_blocks_single_step_difference);
@@ -194,5 +258,7 @@ int main(void)
     RUN_TEST(test_movement_inhibited_until_homed);
     RUN_TEST(test_step_failure_invalidates_position_and_attempts_standby);
     RUN_TEST(test_standby_failure_after_move_is_reported_but_position_kept);
+    RUN_TEST(test_pressure_extremes_use_full_900_step_range);
+    RUN_TEST(test_partial_counterclockwise_move_updates_count_then_invalidates_position);
     return UNITY_END();
 }

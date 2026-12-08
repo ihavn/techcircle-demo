@@ -16,6 +16,9 @@ void fake_hal_stepper_fail_step_at(int32_t call_number, esp_err_t err);
 /* Sets the result of hal_stepper_sleep(). */
 void fake_hal_stepper_set_sleep_result(esp_err_t err);
 
+/* Makes the Nth standby call fail; other standby calls succeed. */
+void fake_hal_stepper_fail_sleep_at(int32_t call_number, esp_err_t err);
+
 /* Number of hal_stepper_step() calls since the last reset. */
 int32_t fake_hal_stepper_step_calls(void);
 

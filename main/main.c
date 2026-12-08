@@ -213,6 +213,7 @@ void app_main(void)
         /* ER-02: the position stays unknown and needle movement inhibited. */
         ESP_LOGE(TAG, "Stepper init failed (err %d); needle movement inhibited", (int)err);
     } else {
+        ESP_LOGI(TAG, "Starting automatic homing: CCW sweep then clockwise back-off");
         err = barometer_app_home();
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Homing failed (err %d); needle movement inhibited", (int)err);

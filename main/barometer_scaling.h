@@ -8,7 +8,7 @@ typedef enum {
 } barometer_scaling_result_t;
 
 /*
- * Converts a pressure reading using the proposed, unvalidated dial scale.
+ * Converts 960-1040 hPa to 0-900 transitions using the bench-accepted scale.
  * On an invalid argument, the output is not modified; the caller must report
  * the error and must not command motion.
  */

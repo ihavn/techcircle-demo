@@ -1,8 +1,9 @@
 # ESP32 Analog Barometer Implementation Plan
 
 The repository contains an ESP-IDF/PlatformIO barometer application, BME680
-HAL, host tests, hardware reviews, and source schematics. Motor commissioning
-and validation remain outstanding.
+HAL, host tests, hardware reviews, and source schematics. Motor bench checks
+are reported passed; assembled-system verification of the integrated firmware
+and remaining electrical checks are outstanding.
 
 Work in the stages below. The [project specification](./project-specification.md)
 is the requirements source of truth. Values marked TBD or pending validation
@@ -55,17 +56,15 @@ described in the specification; host tests alone do not validate movement.
   position tracking, and standby errors with host fakes.
 - Keep the proposed scale and motor counts disabled for physical operation
   until validated.
-- **Status:** `main/barometer_app.c` implements a legacy homing proposal,
-  deadband, movement, position tracking, and error handling against
-  `hal_bme680.h`/`hal_stepper.h`. The legacy homing proposal does not
-  implement the 2026-12-08 decision to back off
-  5 degrees and must be replaced before normal motor operation. Host tests
+- **Status:** `main/barometer_app.c` implements the bench-accepted 1,050-step
+  sweep, 15-step back-off, deadband, bounded movement, position tracking and
+  error handling against `hal_bme680.h`/`hal_stepper.h`. Scaling uses
+  0-900 transitions for 960-1040 hPa. Host tests
   cover read failures, non-finite readings, deadband boundaries, step and
   standby failures, and position invalidation; measured coverage is 100%
   line and branch on `barometer_scaling.c` and `barometer_app.c`. The
-  normal-build `hal_stepper.c` is a placeholder that touches no GPIO and
-  reports the driver as unavailable. The separately selected commissioning
-  build permits supervised test movement only (stage 6).
+  shared `hal_stepper.c` implements continuous ramped moves in both builds;
+  commissioning remains serial-command-only.
 
 ## 5. Integrate startup and sampling
 
@@ -78,9 +77,10 @@ described in the specification; host tests alone do not validate movement.
   position unknown and movement inhibited, ER-02), and runs a dedicated
   statically allocated sampling task on a fixed two-second schedule using
   `xTaskDelayUntil`, skipping missed intervals after an overrun (FR-02).
-  With the stepper placeholder in the normal build, stepper initialization
-  fails and homing is not attempted while pressure sampling continues. The
-  placeholder does not guarantee STBY is low during reset or power-up.
+  Normal firmware now enables the bench-accepted motor driver and homes
+  automatically after sensor initialization. Motor failures still allow
+  sampling with position-based movement inhibited. Firmware does not
+  guarantee STBY is low during reset or power-up.
 
 ## 6. Prepare controlled motor commissioning
 
@@ -93,11 +93,11 @@ described in the specification; host tests alone do not validate movement.
 - The separate `commissioning` PlatformIO environment accepts `step+` and
   `step-` for single transitions and `step+10` and `step-10` for supervised
   ten-transition batches; it never starts automatic homing. An approved
-  commissioning-only bounded-move HAL extension holds the coils between
+  shared bounded-move HAL holds the coils between
   transitions and ramps the delay from 20 ticks toward four over 16
   transitions, braking over the final 64 before entering standby.
-  The commissioning tick is 1 kHz; normal firmware remains
-  at 100 Hz. The user reports bench acceptance of this continuous-drive profile.
+  Both builds use a 1 kHz tick. The user reports bench acceptance of this
+  continuous-drive profile.
   Initial alignment can move the pointer by more than one transition.
 - The supervised `home-test` trial requests 1,050 counterclockwise and 15
   clockwise transitions; it accepts serial abort between transitions but
@@ -115,7 +115,7 @@ described in the specification; host tests alone do not validate movement.
   and environmental conditions were not supplied.
 - **Status:** The user replaced a motor with a broken gear and reports that
   the replacement moves clockwise with `step+` and counterclockwise with
-  `step-`. Motor bench checks are reported passed; normal firmware integration
+  `step-`. Motor bench checks are reported passed; integrated-system tests
   and remaining electrical checks are still outstanding.
 
 ## 7. Validate motor behavior
@@ -136,12 +136,18 @@ described in the specification; host tests alone do not validate movement.
 
 - Use only validated motor parameters; require successful homing before
   normal position-based movement.
-- **Next:** Replace the legacy 650-step homing and 600-step mapping with the
-  bench-accepted sweep, back-off and 900-step scale. Integrate the continuous
-  drive/ramp without weakening error handling or enabling automatic movement
-  before integration testing.
+- **Status:** Normal firmware now uses the bench-accepted sweep, back-off
+  and 900-step scale through the shared ramped HAL. Completed-transition
+  reporting preserves partial counts and distinguishes motion failure from
+  standby failure after a completed pressure move. Hardware integration
+  acceptance remains pending; normal firmware moves automatically at startup.
 - Run the host tests and report measured line and branch coverage against the
   >85% goal. Build the target with PlatformIO.
+- **Software validation (2026-12-08):** All 40 host tests pass. Measured line
+  and branch coverage is 100% on `barometer_scaling.c` and `barometer_app.c`.
+  Both `esp32dev` and `commissioning` build successfully with a 1 kHz tick.
+  Builds still report the existing 4 MB configured / 2 MB detected flash-size
+  warning; this integration does not change board flash configuration.
 - Validate the assembled sensor and motor together, including error handling
   and the end-to-end pressure-to-dial response. A successful build or host
   test does not constitute hardware validation.

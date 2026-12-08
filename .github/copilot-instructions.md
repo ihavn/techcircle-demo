@@ -15,7 +15,7 @@
 - **Applikationslaget** (FreeRTOS tasks, barometer-logik, hPa-til-step beregning) må **ALDRIG** inkludere `driver/gpio.h`, `driver/i2c_master.h` eller kende til konkrete GPIO-numre.
 - Al direkte hardware-kommunikation skal indkapsles i rene C-interfaces med tydelige header-filer:
   - `hal_bme680.h` / `.c` (udstiller kun `hal_bme680_init()` og `hal_bme680_read_pressure(float *hpa)`)
-  - `hal_stepper.h` / `.c` (udstiller kun `hal_stepper_init()`, `hal_stepper_step(int8_t direction)` og `hal_stepper_sleep()`)
+  - `hal_stepper.h` / `.c` udstiller `hal_stepper_init()`, `hal_stepper_step(int8_t direction)`, `hal_stepper_sleep()` og den godkendte bounded-move funktion `hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps)`. HAL ejer acceleration, deceleration og standby; applikationen ejer position og hPa-skalering. Commissioning bruger desuden en separat abort-callback-wrapper.
 - Alle HAL-funktioner skal returnere `esp_err_t`.
 
 ## Embedded Kodestandard (Ufravigelig)

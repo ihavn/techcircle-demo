@@ -21,7 +21,8 @@ hardware access belongs in `components/hal_drivers/` (the component name
   bench-accepted sequence is 1,050 counterclockwise transitions followed by
   15 clockwise transitions, using the continuous-drive profile recorded
   below. Acceptance is based on the user's bench checks on the replacement
-  motor (section 5.4); normal firmware integration remains outstanding.
+  motor (section 5.4); assembled-system verification of the integrated
+  pressure-driven firmware remains outstanding.
   The X27 datasheet describes a 315-degree internal stop and
   1/3-degree partial-step resolution; the existing 650-step proposal was
   derived for a different four-state sequence and is not approved for the
@@ -47,8 +48,7 @@ hardware access belongs in `components/hal_drivers/` (the component name
   ```
 
   The integer conversion truncates toward zero, as specified by the C cast.
-  This replaces the legacy 600-step proposal; the normal application still
-  requires this mapping to be implemented and tested. Reject non-finite pressure
+  This replaces the legacy 600-step proposal. Reject non-finite pressure
   readings as invalid; do not convert or move for an invalid reading.
 
 - **FR-04 (Deadband and position tracking):**
@@ -56,6 +56,9 @@ hardware access belongs in `components/hal_drivers/` (the component name
   by at least 2 validated motor steps. Update the tracked position only after
   successful step operations. If a motor step fails, treat the position as
   unknown and require successful homing before resuming normal movement.
+  The shared bounded-move HAL reports completed transitions so the
+  application can update its count even after a partial move. Full completion
+  with a standby error preserves the position count but reports the error.
 
 - **FR-05 (Standby and holding position):**
   After a successful movement, place the TB6612FNG in standby (`STBY = 0`) to
@@ -175,15 +178,17 @@ range and retention only; it does not close the outstanding electrical checks.
   `step-10` request ten. Single-step commands return to standby after about
   20 ms. Bounded moves keep the coils energized between transitions and
   enter standby at completion, abort or a reported motion error.
-  The commissioning-only bounded-move HAL extension is approved for this
-  trial; the normal three-function HAL interface is unchanged.
+  The user approved extending the normal HAL with
+  `hal_stepper_move(direction, steps, completed_steps)`. Both environments
+  share the bounded-move implementation; commissioning adds its serial-abort
+  callback wrapper. The normal init/step/sleep functions remain available.
   Acceleration reduces the delay from 20 ticks to four over 16 transitions;
   deceleration increases it over the final 64 transitions. The slower of
   the two profiles applies where they overlap, so short moves do not reach
   cruise speed. This shortens the original 64-transition acceleration while
   preserving cruise speed and the braking profile.
-  The commissioning build uses a 1 kHz FreeRTOS tick; the normal build stays
-  at 100 Hz. Four ticks target roughly 100 degrees/second (nominally 83 at
+  Both builds use a 1 kHz FreeRTOS tick from `sdkconfig.defaults`.
+  Four ticks target roughly 100 degrees/second (nominally 83 at
   four full milliseconds per transition), with tick/scheduling overhead.
   The user reports acceptance of this continuous-drive profile in section 5.4.
   Initial alignment may cause movement beyond a single transition.
@@ -197,12 +202,12 @@ range and retention only; it does not close the outstanding electrical checks.
   processor. There is no stop or movement detection, and neither
   successful completion nor the back-off count verifies zero. These test
   counts are bench-accepted as recorded in section 5.4; normal operation
-  still requires firmware integration and end-to-end testing.
+  still requires end-to-end hardware testing.
 - The supervised `home-300` command performs the same homing trial and then
   900 additional clockwise transitions, nominally 300 degrees from candidate
   zero. Abort and error handling apply throughout; the range motion shall not
-  start if the sweep or back-off fails. Normal startup homing and
-  pressure-driven movement remain disabled.
+  start if the sweep or back-off fails. The commissioning environment does
+  not run automatic startup homing or pressure-driven movement.
 - The user reports checked wiring, 266 ohms for each motor coil, 3.3 V driver
   VCC, 5 V VM, and STBY measured at 0 V. These are reported bench observations,
   not independent verification of the full assembly or motor behavior.
@@ -269,7 +274,15 @@ positioning and retention tolerance is +/-0.5 hPa.
   counts and environmental test conditions were not supplied. This is not
   independent verification or qualification across all operating conditions.
 
-Normal firmware still contains the legacy homing and scaling logic and a
-disabled motor HAL. Integration, end-to-end pressure response, power-cycle and
-error tests, pressure calibration and the remaining electrical checks are
-outstanding.
+Normal firmware now uses the shared ramped HAL, the 1,050-transition sweep
+plus 15-transition back-off, and the 900-transition pressure scale. It homes
+automatically after successful sensor initialization and then samples on the
+fixed two-second schedule. Motion or homing errors leave the position unknown;
+a standby failure after a fully completed pressure move preserves the count
+but is reported. The normal firmware has no serial abort.
+
+End-to-end pressure response, assembled-system power-cycle and error tests,
+pressure calibration and the remaining electrical checks are outstanding.
+After upload with the motor isolated, a fresh startup with both supplies
+present is required; completion of an unpowered homing run proves nothing
+about physical needle position.

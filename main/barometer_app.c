@@ -6,11 +6,8 @@
 #include "hal_bme680.h"
 #include "hal_stepper.h"
 
-/*
- * Legacy homing proposal for host tests only. It does not implement FR-01's
- * 5-degree back-off and must not be used for hardware operation.
- */
-#define BAROMETER_APP_HOMING_STEPS     650
+#define BAROMETER_APP_HOMING_STEPS     1050U
+#define BAROMETER_APP_BACKOFF_STEPS    15U
 #define BAROMETER_APP_HOMING_DIRECTION ((int8_t)-1)
 
 /* Minimum difference, in steps, before the needle is moved (FR-04). */
@@ -37,41 +34,29 @@ int32_t barometer_app_current_step(void)
     return s_current_step;
 }
 
-/* Puts the driver in standby; a failure means the motor cannot be assumed
- * de-energized (FR-05). */
-static esp_err_t barometer_app_sleep_motor(void)
-{
-    esp_err_t err = hal_stepper_sleep();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Motor standby failed (err %d); motor may still be energized", (int)err);
-    }
-
-    return err;
-}
-
 esp_err_t barometer_app_home(void)
 {
     s_position_known = false;
 
-    for (int32_t i = 0; i < BAROMETER_APP_HOMING_STEPS; ++i) {
-        esp_err_t err = hal_stepper_step(BAROMETER_APP_HOMING_DIRECTION);
-        if (err != ESP_OK) {
-            ESP_LOGE(TAG, "Homing failed at step %ld (err %d); position unknown", (long)i,
-                     (int)err);
-            (void)barometer_app_sleep_motor();
-            return err;
-        }
+    uint32_t completed_steps = 0U;
+    esp_err_t err = hal_stepper_move(BAROMETER_APP_HOMING_DIRECTION,
+                                     BAROMETER_APP_HOMING_STEPS, &completed_steps);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Homing sweep failed after %lu steps (err %d); position unknown",
+                 (unsigned long)completed_steps, (int)err);
+        return err;
     }
 
-    esp_err_t sleep_err = barometer_app_sleep_motor();
-    if (sleep_err != ESP_OK) {
-        /* FR-01: a standby failure during homing leaves the position unknown. */
-        return sleep_err;
+    err = hal_stepper_move(1, BAROMETER_APP_BACKOFF_STEPS, &completed_steps);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Homing back-off failed after %lu steps (err %d); position unknown",
+                 (unsigned long)completed_steps, (int)err);
+        return err;
     }
 
     s_current_step = 0;
     s_position_known = true;
-    ESP_LOGI(TAG, "Homing complete; needle at mechanical stop (step 0)");
+    ESP_LOGI(TAG, "Homing complete; zero set after clockwise back-off (step 0)");
 
     return ESP_OK;
 }
@@ -110,24 +95,20 @@ esp_err_t barometer_app_process_sample(void)
     }
 
     const int8_t direction = (delta > 0) ? (int8_t)1 : (int8_t)-1;
-    int32_t remaining = (delta > 0) ? delta : -delta;
-
-    while (remaining > 0) {
-        err = hal_stepper_step(direction);
-        if (err != ESP_OK) {
-            /* FR-04/ER-02: a failed step invalidates the tracked position. */
+    uint32_t steps = (uint32_t)((delta > 0) ? delta : -delta);
+    uint32_t completed_steps = 0U;
+    err = hal_stepper_move(direction, steps, &completed_steps);
+    s_current_step += direction * (int32_t)completed_steps;
+    if (err != ESP_OK) {
+        if (completed_steps < steps) {
             ESP_LOGE(TAG, "Motor step failed (err %d); position unknown until re-homed",
                      (int)err);
             s_position_known = false;
-            (void)barometer_app_sleep_motor();
-            return err;
+        } else {
+            ESP_LOGE(TAG, "Motor standby failed (err %d); motor may still be energized",
+                     (int)err);
         }
-
-        s_current_step += direction;
-        --remaining;
     }
 
-    /* FR-05: the position stays known after successful steps even if standby
-     * fails; the failure is still reported. */
-    return barometer_app_sleep_motor();
+    return err;
 }

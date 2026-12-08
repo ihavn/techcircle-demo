@@ -3,8 +3,9 @@
 A small ESP32 firmware project to use as a starting point for demonstrating
 GitHub Copilot in embedded development.
 
-The normal firmware reads the BME680 pressure sensor. Motor movement remains
-disabled until commissioning and homing are validated.
+The normal firmware homes the needle on startup, reads the BME680 pressure
+sensor and moves the needle using the bench-accepted drive profile.
+Integrated pressure-driven operation still requires an assembled-system test.
 
 ## Hardware and framework
 
@@ -27,14 +28,27 @@ pio run
 
 To run it on a connected ESP32:
 
+**Normal firmware moves automatically after startup; it does not wait for a
+serial command and has no serial abort.** Isolate the motor or motor supply
+during upload and use verified hardware to keep STBY low during reset.
+After upload, turn off all supplies before reconnecting the motor. Perform a
+fresh startup with both controller and motor supplies present so homing can
+actually move the needle. Do not rely on a homing run while the motor supply
+was disconnected. Supervise the first integrated run; disconnect motor power
+for an immediate stop.
+
 ```text
 pio run -t upload
 pio device monitor
 ```
 
-The monitor should show pressure readings every two seconds and a message that
-the motor driver is not commissioned. Application code lives in `main/` and
-hardware access in `components/hal_drivers/`.
+After sensor initialization, the firmware commands 1,050 CCW transitions,
+then 15 CW transitions to establish zero at 960 hPa. The monitor should show
+pressure readings on a two-second schedule. A move uses the 0-900 transition
+range for 960-1040 hPa, with a two-transition deadband and standby afterward.
+Missed sampling intervals are skipped if a long move overruns the schedule.
+Homing is open-loop: software cannot detect lost steps or a missing motor supply.
+Application code lives in `main/`; hardware access is in `components/hal_drivers/`.
 
 ## Motor commissioning
 
@@ -52,11 +66,10 @@ power-up. Serial commands `step+` and `step-`, followed by Enter, select a
 single phase and return to standby after about 20 ms.
 Commands `step+10` and `step-10` perform ten transitions in the selected
 direction, keeping the coils energized between transitions and returning to
-standby after the batch. The commissioning-only bounded-move HAL ramps from
+standby after the batch. The shared bounded-move HAL ramps from
 a 20-tick delay toward a four-tick cruise delay over 16 transitions and slows
 over the final 64 transitions; short moves use only part of the ramp.
-The commissioning build uses a
-1 kHz FreeRTOS tick; the normal build remains at 100 Hz. Cruise is roughly
+Both builds use a 1 kHz FreeRTOS tick from `sdkconfig.defaults`. Cruise is roughly
 100 degrees/second (nominally 83 with four full milliseconds per transition),
 subject to tick phase, scheduling and actual motor movement. Bench acceptance
 is recorded below. Send
@@ -79,8 +92,8 @@ Initial alignment can move the pointer by more than one transition; monitor
 it and stop if behavior is unexpected. The user reports that motor homing,
 range, final motion profile and unpowered retention passed bench checks at
 a +/-0.5 hPa mechanical display tolerance; see specification section 5.4.
-Normal firmware integration is still outstanding. The normal environment
-remains the default with motor movement disabled.
+The normal environment remains the default and now enables automatic homing
+and pressure-driven movement. Commissioning remains serial-command-only.
 
 ## Host tests
 

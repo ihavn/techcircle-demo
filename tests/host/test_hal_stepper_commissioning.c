@@ -74,11 +74,14 @@ void tearDown(void)
 
 void test_uninitialized_and_invalid_commands_do_not_energize(void)
 {
+    uint32_t completed_steps = 123U;
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_step(1));
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_sleep());
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_step(0));
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE,
                       hal_stepper_commissioning_move(1, 10U, NULL));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_move(1, 10U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(0, completed_steps);
     TEST_ASSERT_EQUAL_UINT(0, energized_count);
 }
 
@@ -126,8 +129,10 @@ void test_bounded_move_holds_power_and_ramps_both_ends(void)
 {
     TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
     unsigned int standby_before = standby_low_count;
-    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_commissioning_move(1, 900U, NULL));
+    uint32_t completed_steps = 0U;
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 900U, &completed_steps));
 
+    TEST_ASSERT_EQUAL_UINT32(900, completed_steps);
     TEST_ASSERT_EQUAL_UINT(standby_before + 1U, standby_low_count);
     TEST_ASSERT_EQUAL_UINT32(900, delay_count);
     TEST_ASSERT_EQUAL_UINT32(0, unpowered_delays);
@@ -188,6 +193,11 @@ void test_invalid_bounded_moves_do_not_energize(void)
     TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_commissioning_move(0, 10U, NULL));
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_commissioning_move(1, 0U, NULL));
+    uint32_t completed_steps = 123U;
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_move(1, 0U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(0, completed_steps);
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_move(0, 10U, &completed_steps));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, hal_stepper_move(1, 10U, NULL));
     TEST_ASSERT_EQUAL_UINT32(0, delay_count);
     TEST_ASSERT_EQUAL_UINT(0, energized_count);
 }

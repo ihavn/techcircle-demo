@@ -17,7 +17,7 @@ void tearDown(void)
 void test_scale_clamps_at_and_beyond_boundaries(void)
 {
     const float pressures[] = {-FLT_MAX, 959.0f, 960.0f, 1040.0f, 1041.0f, FLT_MAX};
-    const int32_t expected[] = {0, 0, 0, 600, 600, 600};
+    const int32_t expected[] = {0, 0, 0, 900, 900, 900};
 
     for (size_t i = 0; i < sizeof(pressures) / sizeof(pressures[0]); ++i) {
         int32_t target = -1;
@@ -32,11 +32,11 @@ void test_scale_converts_and_truncates_fractional_steps(void)
     int32_t target = -1;
 
     TEST_ASSERT_EQUAL(BAROMETER_SCALING_OK, barometer_pressure_to_step(1000.0f, &target));
-    TEST_ASSERT_EQUAL_INT32(300, target);
+    TEST_ASSERT_EQUAL_INT32(450, target);
     TEST_ASSERT_EQUAL(BAROMETER_SCALING_OK, barometer_pressure_to_step(960.2f, &target));
-    TEST_ASSERT_EQUAL_INT32(1, target);
+    TEST_ASSERT_EQUAL_INT32(2, target);
     TEST_ASSERT_EQUAL(BAROMETER_SCALING_OK, barometer_pressure_to_step(1039.9f, &target));
-    TEST_ASSERT_EQUAL_INT32(599, target);
+    TEST_ASSERT_EQUAL_INT32(898, target);
 }
 
 void test_non_finite_pressure_is_rejected_without_changing_output(void)

@@ -4,11 +4,11 @@
 
 static const char *TAG = "hal_stepper";
 
-#ifdef BAROMETER_COMMISSIONING
-
 #include <stdbool.h>
 
+#ifdef BAROMETER_COMMISSIONING
 #include "hal_stepper_commissioning.h"
+#endif
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -20,7 +20,7 @@ static const char *TAG = "hal_stepper";
 #define STEPPER_STBY GPIO_NUM_32
 
 #if configTICK_RATE_HZ != 1000
-#error "Continuous commissioning motion requires a 1000 Hz FreeRTOS tick"
+#error "Continuous motor motion requires a 1000 Hz FreeRTOS tick"
 #endif
 
 #define STEPPER_START_DELAY_MS 19U
@@ -101,11 +101,14 @@ static uint32_t ramp_delay_ms(uint32_t progress, uint32_t ramp_steps)
            - (STEPPER_START_DELAY_MS - STEPPER_CRUISE_DELAY_MS) * progress / ramp_steps;
 }
 
-esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
-                                       esp_err_t (*check_abort)(void))
+static esp_err_t move_steps(int8_t direction, uint32_t steps, uint32_t *completed_steps,
+                            esp_err_t (*check_abort)(void))
 {
-    if ((direction != 1 && direction != -1) || steps == 0U) {
-        ESP_LOGE(TAG, "Invalid commissioning move");
+    if (completed_steps != NULL) {
+        *completed_steps = 0U;
+    }
+    if ((direction != 1 && direction != -1) || steps == 0U || completed_steps == NULL) {
+        ESP_LOGE(TAG, "Invalid bounded move");
         return ESP_ERR_INVALID_ARG;
     }
     if (!s_initialized) {
@@ -118,7 +121,7 @@ esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
         if (check_abort != NULL) {
             err = check_abort();
             if (err != ESP_OK) {
-                ESP_LOGW(TAG, "Commissioning move stopped at step %lu (err %d)",
+                ESP_LOGW(TAG, "Move stopped at step %lu (err %d)",
                          (unsigned long)step, (int)err);
                 break;
             }
@@ -134,14 +137,29 @@ esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
         }
         /* One tick of margin avoids a shorter hold at a tick boundary. */
         vTaskDelay(pdMS_TO_TICKS(delay_ms) + 1);
+        ++*completed_steps;
     }
 
     esp_err_t sleep_err = hal_stepper_sleep();
     if (sleep_err != ESP_OK) {
-        ESP_LOGE(TAG, "Standby failed after commissioning move (err %d)", (int)sleep_err);
+        ESP_LOGE(TAG, "Standby failed after move (err %d)", (int)sleep_err);
     }
     return err != ESP_OK ? err : sleep_err;
 }
+
+esp_err_t hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps)
+{
+    return move_steps(direction, steps, completed_steps, NULL);
+}
+
+#ifdef BAROMETER_COMMISSIONING
+esp_err_t hal_stepper_commissioning_move(int8_t direction, uint32_t steps,
+                                       esp_err_t (*check_abort)(void))
+{
+    uint32_t completed_steps;
+    return move_steps(direction, steps, &completed_steps, check_abort);
+}
+#endif
 
 esp_err_t hal_stepper_sleep(void)
 {
@@ -154,27 +172,3 @@ esp_err_t hal_stepper_sleep(void)
     set_coil(STEPPER_BIN1, STEPPER_BIN2, 0);
     return ESP_OK;
 }
-
-#else
-
-esp_err_t hal_stepper_init(void)
-{
-    ESP_LOGE(TAG, "Stepper driver not commissioned; motor control unavailable");
-    return ESP_ERR_NOT_SUPPORTED;
-}
-
-esp_err_t hal_stepper_step(int8_t direction)
-{
-    if (direction != 1 && direction != -1) {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    return ESP_ERR_INVALID_STATE;
-}
-
-esp_err_t hal_stepper_sleep(void)
-{
-    return ESP_ERR_INVALID_STATE;
-}
-
-#endif

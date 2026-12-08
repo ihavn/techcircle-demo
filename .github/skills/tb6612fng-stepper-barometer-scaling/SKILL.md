@@ -9,34 +9,28 @@ Always follow this division of responsibility between the HAL and the applicatio
 
 The schematic identifies an X27.168 motor. The X27 datasheet describes a
 six-position partial-step sequence with 1/3-degree resolution (pages 1 and 6).
-The four-state sequence and step counts below are design proposals, not
-validated X27 operating parameters. A supervised, manually controlled
-commissioning test may evaluate unvalidated motion parameters using the X27
-series datasheet as a working assumption. Verify wiring and supplies before
-the test and record observations; do not treat assumed behavior as validated.
-Normal homing and pressure-based movement still require validation. Do not
-equate these four-state transitions with the datasheet's partial steps without
-validation.
+The user reports bench acceptance of the six-state continuous drive, homing,
+300-degree range and unpowered retention at +/-0.5 hPa mechanical display
+tolerance. See `docs/project-specification.md`, section 5.4. This does not
+establish absolute pressure accuracy or qualify all operating conditions.
+The earlier four-state sequence, 650-step sweep and 600-step scale are obsolete.
+Normal firmware integration still requires assembled-system verification.
 
 ## 1. HAL Layer (`hal_stepper.c`) – Hardware & Step Sequence Only
 The HAL layer has **no knowledge** of hPa or the barometer dial—only steps and GPIO pins.
 
-- **Proposed four-state sequence (TB6612FNG):**
-
-  | Step | AIN1 (GPIO 25) | AIN2 (GPIO 26) | BIN1 (GPIO 27) | BIN2 (GPIO 14) |
-  | :--- | :---: | :---: | :---: | :---: |
-  | **0** | 1 | 0 | 1 | 0 |
-  | **1** | 0 | 1 | 1 | 0 |
-  | **2** | 0 | 1 | 0 | 1 |
-  | **3** | 1 | 0 | 0 | 1 |
-
-- `hal_stepper_step(int8_t dir)`: For normal operation, after validating the sequence, execute one
-  transition in direction `+1` or `-1` and wait at least `5 ms` before the
-  next transition. Set valid coil inputs before enabling `STBY` (GPIO 32).
-  Retain the sequence phase across sleep and resume. Check the actual FreeRTOS
-  tick rate: at the current 100 Hz, `pdMS_TO_TICKS(5)` is zero. A delay of two
-  ticks provides at least one full tick of margin even when called just before
-  a tick; re-evaluate the timing if the tick rate changes.
+- Coil polarities in order: `(+, +), (+, 0), (0, -), (-, -), (-, 0), (0, +)`.
+  The bench wiring gives clockwise motion for `+1`, counterclockwise for `-1`.
+- The approved `hal_stepper_move(direction, steps, completed_steps)` extension
+  performs a bounded move with continuous holding between transitions and
+  standby on completion or a reported motion failure. All public HAL functions
+  return `esp_err_t`. The output counts issued transitions, not sensed motion.
+- Ramp delay: 20 ticks down to four over 16 transitions, braking over the
+  final 64. Use the slower profile where they overlap. Both builds require a
+  1 kHz FreeRTOS tick from `sdkconfig.defaults`. Timing remains inside the HAL.
+- `hal_stepper_step(int8_t dir)` executes one transition, waits about 20 ms,
+  then sleeps. Set valid coil inputs before first enabling STBY; retain phase
+  across sleep. Commissioning uses a separate abort-callback move wrapper.
 - `hal_stepper_sleep()`: Set `STBY` (GPIO 32) and `AIN1/2` and `BIN1/2` to
   `0` to de-energize the motor between readings. This removes powered holding
   torque; verify that the pointer remains in position without it.
@@ -44,24 +38,21 @@ The HAL layer has **no knowledge** of hPa or the barometer dial—only steps and
 ## 2. Application Layer (`barometer_app.c`) – Domain Logic Only
 The application layer calls only `hal_stepper.h` and `hal_bme680.h`.
 
-- **Startup Homing (`barometer_home()`):** The proposed 650 negative steps
-  against the stop and setting `current_step = 0` require hardware validation
-  before use. The X27 datasheet specifies 315 degrees of travel with an internal
-  stop (page 10) and describes reaching the stop and returning 5 degrees during
-  a test zeroing procedure (page 13). Confirm the motor variant, sequence step
-  angle, safe speed, stop direction, back-off and dial zero. Do not mark the
-  position as known after a failed or unverified homing operation.
+- **Startup Homing (`barometer_app_home()`):** Request 1,050 CCW transitions,
+  then 15 CW transitions (nominal 5-degree back-off). Set `current_step = 0`
+  only after both bounded moves and standby succeed. This is open-loop homing;
+  software cannot detect lost steps, stop contact or absent motor power.
 - **Barometer Scaling (hPa -> Steps):**
-  - **Scale Range:** `960.0 hPa` (Step `0` / Storm) to `1040.0 hPa` (Step `600` / High Pressure).
-  - **Formula:** `target_step = (int32_t)((pressure_hpa - 960.0f) * (600.0f / 80.0f))`
+  - **Scale Range:** `960.0 hPa` (Step `0` / Storm) to `1040.0 hPa` (Step `900` / High Pressure).
+  - **Formula:** `target_step = (int32_t)((pressure_hpa - 960.0f) * 11.25f)`
   - **Clamping:** Reject non-finite readings and clamp the pressure to
-    `[960.0, 1040.0]` before converting to an integer. The proposed `[0, 600]`
-    range does not by itself prove the needle will stay within the physical
-    stops; validate it against the actual step angle, homing and dial travel.
-- **Deadband & Movement:** Move the needle only if `abs(target_step - current_step) >= 2`. Step the required number of times via `hal_stepper_step()`, and **always** end the movement with a call to `hal_stepper_sleep()`.
+    `[960.0, 1040.0]` before converting to an integer.
+- **Deadband & Movement:** Move only if `abs(target_step - current_step) >= 2`.
+  Call `hal_stepper_move()` with the whole move length so the HAL can brake;
+  it owns standby cleanup.
 - **Errors and position:** On a sensor read error, report the error and do not
   calculate or command a new position. Update `current_step` only for successful
-  steps. If a step or homing operation fails, stop movement, attempt sleep,
-  report both errors if applicable, and treat the position as unknown until
-  successfully re-homed. Also report sleep failures; do not claim the motor is
-  safely de-energized when sleep fails.
+  transitions reported by the HAL. An incomplete move or failed homing leaves
+  position unknown until re-homed. If all requested pressure-move transitions
+  completed but standby failed, preserve the count and report the failure.
+  Do not claim safe de-energization after a standby error.

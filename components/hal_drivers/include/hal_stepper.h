@@ -12,31 +12,44 @@ extern "C" {
 /**
  * @brief Initialize the TB6612FNG stepper driver outputs.
  *
- * The normal firmware uses a placeholder that returns ESP_ERR_NOT_SUPPORTED.
- * The separate commissioning build initializes the outputs in standby.
+ * Initializes the outputs in standby in both firmware environments.
  *
- * @return ESP_OK on success, ESP_ERR_NOT_SUPPORTED while the driver is
- *         not commissioned, otherwise a driver error code.
+ * @return ESP_OK on success, otherwise a driver error code.
  */
 esp_err_t hal_stepper_init(void);
 
 /**
  * @brief Execute one step transition in the given direction.
  *
- * In the commissioning build, energizes the selected phase for approximately
+ * Energizes the selected phase for approximately
  * 19 ms (plus tick/scheduling overhead) before returning to standby. This
- * commissioning timing is pending hardware validation. Initial alignment can
- * move the pointer by more than one transition, and actual movement is not
- * yet validated.
+ * timing uses the bench-accepted drive sequence. Initial alignment can move
+ * the pointer by more than one transition.
  *
- * @param[in] direction +1 or -1; the mapping of sign to needle direction
- *            requires hardware validation.
+ * @param[in] direction +1 for clockwise or -1 for counterclockwise on the
+ *            bench-accepted wiring.
  *
  * @return ESP_OK on success, ESP_ERR_INVALID_ARG for any other direction
  *         value, ESP_ERR_INVALID_STATE if the driver is not initialized,
  *         otherwise a driver error code.
  */
 esp_err_t hal_stepper_step(int8_t direction);
+
+/**
+ * @brief Execute a bounded move with acceleration and deceleration.
+ *
+ * Holds the coils between transitions and attempts standby before returning.
+ * The required completed_steps output counts successfully issued transitions,
+ * not independently measured physical movement. It is zeroed before validation.
+ * On ESP_OK all requested transitions completed and standby succeeded.
+ * On error, completed_steps < steps indicates incomplete movement; if equal,
+ * movement completed but standby failed. A motion error takes precedence over
+ * a separately logged standby error.
+ *
+ * @return ESP_ERR_INVALID_ARG for invalid direction, zero steps or null output,
+ *         ESP_ERR_INVALID_STATE before initialization, otherwise a driver result.
+ */
+esp_err_t hal_stepper_move(int8_t direction, uint32_t steps, uint32_t *completed_steps);
 
 /**
  * @brief De-energize the motor (driver standby).
