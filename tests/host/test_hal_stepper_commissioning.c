@@ -18,9 +18,16 @@ static TickType_t move_delays[1100];
 static uint32_t delay_count;
 static uint32_t unpowered_delays;
 static uint32_t abort_after;
+static esp_err_t gpio_set_level_result;
+static esp_err_t gpio_config_result;
 
 esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level)
 {
+    if (gpio_set_level_result != ESP_OK) {
+        esp_err_t result = gpio_set_level_result;
+        gpio_set_level_result = ESP_OK;
+        return result;
+    }
     if (pin != GPIO_NUM_32 && levels[GPIO_NUM_32] != 0) {
         ++coil_changes_while_energized;
     }
@@ -35,6 +42,11 @@ esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level)
 
 esp_err_t gpio_config(const gpio_config_t *config)
 {
+    if (gpio_config_result != ESP_OK) {
+        esp_err_t result = gpio_config_result;
+        gpio_config_result = ESP_OK;
+        return result;
+    }
     if (config->mode != GPIO_MODE_OUTPUT || levels[GPIO_NUM_32] != 0) {
         ++invalid_configuration;
     }
@@ -66,6 +78,8 @@ void setUp(void)
     delay_count = 0U;
     unpowered_delays = 0U;
     abort_after = 0U;
+    gpio_set_level_result = ESP_OK;
+    gpio_config_result = ESP_OK;
 }
 
 void tearDown(void)
@@ -106,6 +120,49 @@ void test_initialization_and_single_command_return_to_standby(void)
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_26]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_27]);
     TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_14]);
+}
+
+void test_gpio_failures_are_reported_and_leave_stepper_uninitialized(void)
+{
+    gpio_config_result = ESP_FAIL;
+    TEST_ASSERT_EQUAL(ESP_FAIL, hal_stepper_init());
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_sleep());
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_step(1));
+
+    gpio_set_level_result = ESP_FAIL;
+    TEST_ASSERT_EQUAL(ESP_FAIL, hal_stepper_init());
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, hal_stepper_sleep());
+
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    gpio_set_level_result = ESP_FAIL;
+    uint32_t completed_steps = 123U;
+    TEST_ASSERT_EQUAL(ESP_FAIL, hal_stepper_move(1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(0, completed_steps);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_32]);
+}
+
+void test_reinitialization_sets_standby_before_configuring_outputs(void)
+{
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    uint32_t completed_steps;
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    TEST_ASSERT_EQUAL_UINT(0, invalid_configuration);
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_32]);
+}
+
+void test_single_step_gpio_failure_attempts_standby(void)
+{
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_init());
+    uint32_t completed_steps;
+    TEST_ASSERT_EQUAL(ESP_OK, hal_stepper_move(1, 1U, &completed_steps));
+    TEST_ASSERT_EQUAL_UINT32(1, levels[GPIO_NUM_32]);
+
+    gpio_set_level_result = ESP_FAIL;
+    TEST_ASSERT_EQUAL(ESP_FAIL, hal_stepper_step(1));
+    TEST_ASSERT_EQUAL_UINT32(0, levels[GPIO_NUM_32]);
 }
 
 void test_reverse_command_selects_previous_phase_and_sleeps(void)
@@ -250,6 +307,9 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_uninitialized_and_invalid_commands_do_not_energize);
     RUN_TEST(test_initialization_and_single_command_return_to_standby);
+    RUN_TEST(test_gpio_failures_are_reported_and_leave_stepper_uninitialized);
+    RUN_TEST(test_reinitialization_sets_standby_before_configuring_outputs);
+    RUN_TEST(test_single_step_gpio_failure_attempts_standby);
     RUN_TEST(test_reverse_command_selects_previous_phase_and_sleeps);
     RUN_TEST(test_bounded_move_holds_power_and_ramps_both_ends);
     RUN_TEST(test_consecutive_normal_moves_hold_the_exact_final_phase);

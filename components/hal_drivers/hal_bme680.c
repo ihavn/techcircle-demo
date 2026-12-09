@@ -73,23 +73,37 @@ static void hal_bme680_delay_us(uint32_t period_us, void *intf_ptr)
     }
 }
 
-static void hal_bme680_release_bus(void)
+static esp_err_t hal_bme680_release_bus(void)
 {
     if (s_dev != NULL) {
-        ESP_ERROR_CHECK(i2c_master_bus_rm_device(s_dev));
+        esp_err_t err = i2c_master_bus_rm_device(s_dev);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to remove I2C device (err %d)", (int)err);
+            return err;
+        }
         s_dev = NULL;
     }
 
     if (s_bus != NULL) {
-        ESP_ERROR_CHECK(i2c_del_master_bus(s_bus));
+        esp_err_t err = i2c_del_master_bus(s_bus);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to delete I2C bus (err %d)", (int)err);
+            return err;
+        }
         s_bus = NULL;
     }
+    return ESP_OK;
 }
 
 esp_err_t hal_bme680_init(void)
 {
     if (s_initialized) {
         return ESP_OK;
+    }
+
+    esp_err_t err = hal_bme680_release_bus();
+    if (err != ESP_OK) {
+        return err;
     }
 
     const i2c_master_bus_config_t bus_cfg = {
@@ -102,7 +116,7 @@ esp_err_t hal_bme680_init(void)
         .flags.enable_internal_pullup = false,
     };
 
-    esp_err_t err = i2c_new_master_bus(&bus_cfg, &s_bus);
+    err = i2c_new_master_bus(&bus_cfg, &s_bus);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "I2C bus setup failed: %s", esp_err_to_name(err));
         return err;

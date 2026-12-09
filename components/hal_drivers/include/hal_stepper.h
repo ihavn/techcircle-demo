@@ -24,7 +24,8 @@ esp_err_t hal_stepper_init(void);
  * Energizes the selected phase for approximately
  * 19 ms (plus tick/scheduling overhead) before returning to standby. This
  * timing uses the bench-accepted drive sequence. Initial alignment can move
- * the pointer by more than one transition.
+ * the pointer by more than one transition. A reported motion failure attempts
+ * standby; a separately logged standby error does not replace it.
  *
  * @param[in] direction +1 for clockwise or -1 for counterclockwise on the
  *            bench-accepted wiring.

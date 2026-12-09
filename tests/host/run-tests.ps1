@@ -38,6 +38,8 @@ $objects = @{
     stepper      = Join-Path $buildDir 'hal_stepper_commissioning.o'
     testStepper  = Join-Path $buildDir 'test_hal_stepper_commissioning.o'
     testCommands = Join-Path $buildDir 'test_commissioning_commands.o'
+    bosch        = Join-Path $buildDir 'bme68x.o'
+    testBme      = Join-Path $buildDir 'test_hal_bme680_cleanup.o'
 }
 
 Compile-Object @('-I', (Join-Path $repoRoot 'main')) (Join-Path $repoRoot 'main\barometer_scaling.c') $objects.scaling
@@ -50,11 +52,14 @@ Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'tes
 Compile-Object @('-DBAROMETER_COMMISSIONING', '-DconfigTICK_RATE_HZ=1000', '-I', $halIncludeDir, '-I', $fakesDir) (Join-Path $repoRoot 'components\hal_drivers\hal_stepper.c') $objects.stepper
 Compile-Object @('-DconfigTICK_RATE_HZ=1000', '-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir) (Join-Path $PSScriptRoot 'test_hal_stepper_commissioning.c') $objects.testStepper
 Compile-Object ($appIncludes + @('-I', $UnityDir)) (Join-Path $PSScriptRoot 'test_commissioning_commands.c') $objects.testCommands
+Compile-Object @('-I', (Join-Path $repoRoot 'components\hal_drivers\bme68x')) (Join-Path $repoRoot 'components\hal_drivers\bme68x\bme68x.c') $objects.bosch
+Compile-Object @('-I', $halIncludeDir, '-I', $fakesDir, '-I', $UnityDir, '-I', (Join-Path $repoRoot 'components\hal_drivers\bme68x')) (Join-Path $PSScriptRoot 'test_hal_bme680_cleanup.c') $objects.testBme
 
 $scalingExe = Join-Path $buildDir 'barometer_tests.exe'
 $appExe = Join-Path $buildDir 'barometer_app_tests.exe'
 $stepperExe = Join-Path $buildDir 'stepper_commissioning_tests.exe'
 $commandsExe = Join-Path $buildDir 'commissioning_commands_tests.exe'
+$bmeExe = Join-Path $buildDir 'bme680_cleanup_tests.exe'
 
 & gcc '--coverage' $objects.scaling $objects.testScaling $objects.unity '-o' $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -64,6 +69,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & gcc '--coverage' $objects.testCommands $objects.fakeStepper $objects.unity '-o' $commandsExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& gcc '--coverage' $objects.testBme $objects.bosch $objects.unity '-o' $bmeExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $scalingExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -72,6 +79,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $stepperExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $commandsExe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $bmeExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Push-Location $buildDir
