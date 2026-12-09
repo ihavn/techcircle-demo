@@ -2,8 +2,8 @@
 
 The repository contains an ESP-IDF/PlatformIO barometer application, BME680
 HAL, host tests, hardware reviews, and source schematics. Motor bench checks
-are reported passed; assembled-system verification of the integrated firmware
-and remaining electrical checks are outstanding.
+and assembled-system acceptance are reported passed. Reference calibration
+and additional electrical checks are intentionally out of scope.
 
 Work in the stages below. The [project specification](./project-specification.md)
 is the requirements source of truth. Values marked TBD or pending validation
@@ -16,8 +16,8 @@ described in the specification; host tests alone do not validate movement.
 - Keep the version 3 schematic, netlist, review, and specification consistent.
 - Record confirmed decisions separately from measurements still needed.
 - **Status:** Version 3 review and source files are recorded. Initial sensor
-  and motor bench observations are in the specification; further measurements
-  remain outstanding.
+  and motor bench observations are in the specification. Reference calibration
+  and further electrical measurements are not planned.
 
 ## 2. Set up host testing
 
@@ -46,7 +46,8 @@ described in the specification; host tests alone do not validate movement.
   `hal_drivers` because ESP-IDF reserves the component name `hal` and
   silently shadows the project component. On 2026-12-07 it initialized on the
   connected ESP32 and reported approximately 1029.2 hPa at two-second
-  intervals; accuracy and assembled-bus checks remain outstanding.
+  intervals. Absolute accuracy is uncalibrated, and further assembled-bus
+  checks are intentionally out of scope.
 
 ## 4. Implement application logic
 
@@ -115,8 +116,8 @@ described in the specification; host tests alone do not validate movement.
   and environmental conditions were not supplied.
 - **Status:** The user replaced a motor with a broken gear and reports that
   the replacement moves clockwise with `step+` and counterclockwise with
-  `step-`. Motor bench checks are reported passed; integrated-system tests
-  and remaining electrical checks are still outstanding.
+  `step-`. Motor bench and assembled-system acceptance are reported passed;
+  further electrical checks are intentionally out of scope.
 
 ## 7. Validate motor behavior
 
@@ -172,5 +173,6 @@ described in the specification; host tests alone do not validate movement.
   vibration/heel retention were confirmed acceptable by the user. Startup
   after power removal/restoration was also confirmed stable.
 - Detailed current, temperature, pointer-angle and vibration values were not
-  supplied. No numeric thermal limit or cutoff is established, and absolute
-  system accuracy and remaining electrical checks remain pending validation.
+  supplied. No numeric thermal limit or cutoff is established. Absolute
+  system accuracy is uncalibrated, and further electrical checks are not
+  planned.

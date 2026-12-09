@@ -126,12 +126,13 @@ end-to-end system or dial accuracy. The accepted needle positioning tolerance is
 pressure; the previous unpowered-retention bench check used the same tolerance.
 On the 300-degree / 80 hPa scale, this is +/-1.875 degrees. This mechanical
 display tolerance does not claim +/-0.5 hPa absolute pressure accuracy.
-End-to-end system accuracy remains **TBD** until the assembled system is
-calibrated against a pressure reference.
+Reference calibration will not be performed. End-to-end absolute system
+accuracy therefore remains uncalibrated and is not claimed.
 
-The sensor datasheet operating limits are -40–85 °C and 300–1100 hPa. The
-supported operating environment of the complete assembly remains **TBD** until
-the board, power supply, motor, and enclosure limits are confirmed.
+The sensor datasheet operating limits are -40–85 °C and 300–1100 hPa. No
+additional complete-assembly electrical or environmental qualification is
+planned; operating limits beyond the separately verified user acceptance remain
+TBD.
 
 ## 5. Hardware Validation Status
 
@@ -175,7 +176,7 @@ wiring, not assembled-board behavior.
 
 The entries below include earlier unvalidated trials. The later user-reported
 acceptance in section 5.4 supersedes their pending status for motor homing,
-range and retention only; it does not close the outstanding electrical checks.
+range and retention only; no further electrical measurements are planned.
 
 - **Commissioning decision (2026-12-07):** A supervised, manually controlled
   motor test may be used to measure unvalidated motion parameters; those
@@ -294,10 +295,11 @@ fixed two-second schedule. Normal moves now retain the final powered phase
 (section 5.5); reported motion or homing errors leave the position unknown
 and attempt standby. The normal firmware has no serial abort.
 
-Pressure calibration and the remaining electrical checks are outstanding.
 Pressure response, powered holding, boat-vibration retention and startup
 after power removal/restoration are recorded as user-confirmed acceptable
 in section 5.6.
+Reference calibration and additional electrical checks are intentionally
+out of scope and will not be performed.
 After upload with the motor isolated, a fresh startup with both supplies
 present is required; completion of an unpowered homing run proves nothing
 about physical needle position.
@@ -349,6 +351,6 @@ This establishes the previously outstanding powered-holding and boat-retention
 items as confirmed for the user's tested assembly and operating conditions.
 It is not a numerical thermal qualification, independent marine certification
 or absolute pressure accuracy certification. Detailed current, temperature,
-pointer-angle and vibration values were not supplied. End-to-end reference
-pressure calibration and the remaining electrical checks remain TBD until
-reported.
+pointer-angle and vibration values were not supplied. Reference calibration
+and additional electrical checks are intentionally out of scope and will not
+be performed.
