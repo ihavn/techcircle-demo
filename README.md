@@ -56,10 +56,12 @@ Application code lives in `main/`; hardware access is in `components/hal_drivers
 **Powered holding is continuous, not a timed trial.** It uses the final drive
 phase without extra steps; depending on phase, one or both coils remain
 energized. Motion timing and the 900-transition scale are unchanged.
-Continuous-hold current, motor temperature and retention under boat vibration
-are not yet validated. Supervise initial operation, measure current and
-temperature, and disconnect motor power if behavior is abnormal. There is no
-automatic thermal cutoff. Holding is lost when motor power is removed; do
+Assembled-system powered holding was confirmed acceptable on 2026-12-09,
+including startup/homing, pressure response, tilt and tested boat-vibration
+retention, plus holding current and motor temperature observations. Detailed
+numerical and environmental measurements were not recorded. Supervise
+operation and disconnect motor power if behavior becomes abnormal. There is
+no automatic thermal cutoff. Holding is lost when motor power is removed; do
 not force the pointer or assume software can detect displacement. Reported
 motion failures attempt standby; commissioning commands still release the
 motor on completion.

@@ -22,8 +22,8 @@ hardware access belongs in `components/hal_drivers/` (the component name
   bench-accepted sequence is 1,050 counterclockwise transitions followed by
   15 clockwise transitions, using the continuous-drive profile recorded
   below. Acceptance is based on the user's bench checks on the replacement
-  motor (section 5.4); assembled-system verification of the integrated
-  pressure-driven firmware remains outstanding.
+  motor (section 5.4); assembled-system startup, pressure response and powered
+  holding are confirmed in section 5.6.
   The X27 datasheet describes a 315-degree internal stop and
   1/3-degree partial-step resolution; the existing 650-step proposal was
   derived for a different four-state sequence and is not approved for the
@@ -75,9 +75,10 @@ hardware access belongs in `components/hal_drivers/` (the component name
   failure to create the normal sampling task also attempts standby and
   invalidates position. Log standby failures and do not claim safe
   de-energization when release fails.
-  Continuous holding temperature/current and boat-vibration retention are
-  **pending validation**, not established by the earlier unpowered bench
-  checks. There is no automatic thermal cutoff or position feedback.
+  The assembled-system powered-holding, temperature/current and boat-vibration
+  checks were confirmed acceptable by the user on 2026-12-09 (section 5.6).
+  Numeric current, temperature and environmental limits were not supplied.
+  There is no automatic thermal cutoff or position feedback.
 
 ## 3. Error Handling
 
@@ -293,8 +294,10 @@ fixed two-second schedule. Normal moves now retain the final powered phase
 (section 5.5); reported motion or homing errors leave the position unknown
 and attempt standby. The normal firmware has no serial abort.
 
-End-to-end pressure response, assembled-system power-cycle and error tests,
-pressure calibration and the remaining electrical checks are outstanding.
+Pressure calibration and the remaining electrical checks are outstanding.
+Pressure response, powered holding, boat-vibration retention and startup
+after power removal/restoration are recorded as user-confirmed acceptable
+in section 5.6.
 After upload with the motor isolated, a fresh startup with both supplies
 present is required; completion of an unpowered homing run proves nothing
 about physical needle position.
@@ -318,12 +321,34 @@ remains a record of the earlier bench test, not marine qualification.
   with powered holding was uploaded to COM8 on 2026-12-08 with flash data
   hashes verified. No subsequent physical holding or thermal test result has
   been reported; upload does not establish hardware acceptance.
-- Holding current, equilibrium motor temperature, supply/enclosure limits
-  and retention at different pointer angles, boat heel and vibration are
-  **pending validation**. No numeric thermal limit or cutoff is inferred.
-  Initial powered operation must be supervised and measured.
+- On 2026-12-09, the user reported holding current and equilibrium motor
+  temperature measurements as acceptable, and confirmed needle retention
+  under gentle tilt and tested vibration/heel conditions. Detailed values,
+  pointer angles and environmental test conditions were not supplied.
+- Supply, enclosure and motor temperature limits remain user-controlled
+  operating conditions; no numeric thermal limit or cutoff is inferred.
 - Holding is not position feedback and cannot guarantee retention against
   excessive disturbance, gear play or a loose needle-to-shaft attachment.
   The firmware cannot detect an externally displaced pointer or loss of motor
   power; remove all power and perform a fresh powered homing run if position
   is no longer trustworthy.
+
+### 5.6 Assembled-system acceptance (2026-12-09)
+
+The user confirmed that all six integrated acceptance checks completed
+acceptably:
+
+1. Automatic startup/homing and needle operation with both supplies present.
+2. Pressure-driven needle movement.
+3. Needle retention when the instrument was gently tilted.
+4. Holding current and motor temperature measurements.
+5. Needle retention under tested vibration and heel conditions.
+6. Stable startup behavior after removing and restoring power.
+
+This establishes the previously outstanding powered-holding and boat-retention
+items as confirmed for the user's tested assembly and operating conditions.
+It is not a numerical thermal qualification, independent marine certification
+or absolute pressure accuracy certification. Detailed current, temperature,
+pointer-angle and vibration values were not supplied. End-to-end reference
+pressure calibration and the remaining electrical checks remain TBD until
+reported.

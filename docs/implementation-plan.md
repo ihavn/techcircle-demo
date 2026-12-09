@@ -166,8 +166,11 @@ described in the specification; host tests alone do not validate movement.
   commissioning release/abort and application error-path tests.
 - **Deployment (2026-12-08):** Normal `esp32dev` firmware with powered holding
   was uploaded to COM8 successfully, with flash data hashes verified.
-  No subsequent powered-retention or thermal measurements have been reported;
-  successful upload is not hardware acceptance.
-- Continuous current and temperature, powered retention under heel/vibration
-  and assembled-system accuracy remain pending hardware validation. No
-  automatic thermal cutoff or displacement detection is implemented.
+  Successful upload was not hardware acceptance.
+- **Assembled-system acceptance (2026-12-09):** Startup/homing, pressure
+  response, gentle tilt retention, holding current/temperature and tested
+  vibration/heel retention were confirmed acceptable by the user. Startup
+  after power removal/restoration was also confirmed stable.
+- Detailed current, temperature, pointer-angle and vibration values were not
+  supplied. No numeric thermal limit or cutoff is established, and absolute
+  system accuracy and remaining electrical checks remain pending validation.
