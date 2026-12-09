@@ -4,14 +4,11 @@
 
 **Review date:** 2026-12-07
 
-**Status:** Desk review complete. No PWM/GPIO wiring conflict was found in the
-supplied version 3 netlist. Bench validation remains necessary before normal
-motor operation; the proposed motion counts and direction are not approved.
-
-Subsequent user-reported bench observations are recorded in the
-[project specification](./project-specification.md#53-still-requires-bench-validation).
-This review's findings and checklist describe the original desk review, not
-proof that the assembled board meets all requirements.
+**Status:** Historical desk review complete. No PWM/GPIO wiring conflict was
+found in the supplied version 3 netlist. Subsequent user-reported bench and
+assembled-system observations are recorded in the
+[project specification](./project-specification.md). The original checklist
+below describes the 2026-12-07 review and is not a fresh measurement report.
 
 The review used [Barometer Electronics ver 3.pdf](./schematics/Barometer%20Electronics%20ver%203.pdf),
 sheet 1/1 dated 2026-12-07 12:10, and

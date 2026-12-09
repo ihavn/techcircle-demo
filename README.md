@@ -7,7 +7,8 @@ The normal firmware homes the needle on startup, reads the BME680 pressure
 sensor and moves the needle using the bench-accepted drive profile.
 Normal firmware keeps the final coil phase powered between readings to
 provide holding torque for boat use.
-Integrated pressure-driven operation still requires an assembled-system test.
+Integrated pressure-driven operation was accepted on the user's assembled
+system; see the specification for the scope and limitations.
 
 ## Hardware and framework
 
@@ -16,9 +17,11 @@ Integrated pressure-driven operation still requires an assembled-system test.
 - Build tool: PlatformIO, using the pinned Espressif 32 platform version in
   `platformio.ini`
 - Serial speed: 115200 baud
+- Flash configuration: 4 MB, matching the reported ESP32-DevKitC V4
 
 If your board differs, update the `board` setting in `platformio.ini` before
-building or uploading.
+building or uploading. The 4 MB ESP-IDF default is set in `sdkconfig.defaults`;
+existing per-environment `sdkconfig` files may need to be updated separately.
 
 ## Build and run
 
@@ -26,6 +29,12 @@ Install PlatformIO, then build with:
 
 ```text
 pio run
+```
+
+On this Windows environment, use the PlatformIO virtual environment directly:
+
+```powershell
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m platformio run
 ```
 
 To run it on a connected ESP32:
@@ -134,3 +143,12 @@ With Windows GCC, gcov, and PlatformIO's installed ESP-IDF Unity source:
 Pass `-UnityDir` to use another Unity source directory. Build and coverage
 outputs are stored under `.pio\host-tests`. These tests use fakes and do not
 validate physical motor movement.
+
+## Project documentation
+
+- [Operator and maintenance guide](./docs/operator-maintenance-guide.md)
+- [Assembly and wiring guide](./docs/assembly-and-wiring-guide.md)
+- [Hardware acceptance test record](./docs/hardware-acceptance-test.md)
+- [Troubleshooting guide](./docs/troubleshooting-guide.md)
+- [Developer architecture guide](./docs/developer-architecture.md)
+- [Requirements specification](./docs/project-specification.md)

@@ -129,9 +129,11 @@ described in the specification; host tests alone do not validate movement.
   clearance and unpowered retention checks passed. Accepted mechanical
   display tolerance: +/-0.5 hPa (+/-1.875 degrees). This is not an absolute
   sensor-accuracy claim. See specification section 5.4 for scope and limits.
-- Record board revision, motor markings, supply conditions, measurements, and
-  pass/fail results in the specification. Resolve complete-assembly operating
-  conditions and system accuracy.
+- Motor markings and reported supply measurements are recorded in the
+  specification. Detailed board revision and environmental measurement
+  records were not supplied; further electrical checks and complete-assembly
+  operating limits are out of scope. See sections 5.4-5.6 for accepted
+  tolerance and reported assembled-system results.
 
 ## 8. Enable and verify integration
 
@@ -140,18 +142,26 @@ described in the specification; host tests alone do not validate movement.
 - **Status:** Normal firmware now uses the bench-accepted sweep, back-off
   and 900-step scale through the shared ramped HAL. Completed-transition
   reporting preserves partial counts; normal-move errors invalidate position
-  and attempt standby. Hardware integration
-  acceptance remains pending; normal firmware moves automatically at startup.
+  and attempt standby. The 2026-12-09 assembled-system acceptance covers
+  startup/homing, pressure response, tilt and vibration retention, holding
+  current and temperature, and startup after power restoration. Normal firmware
+  moves automatically at startup.
 - Run the host tests and report measured line and branch coverage against the
   >85% goal. Build the target with PlatformIO.
-- **Software validation (2026-12-08):** All 42 host tests pass. Measured line
+- **Software validation (2026-12-08):** All 42 host tests passed. Measured line
   and branch coverage is 100% on `barometer_scaling.c` and `barometer_app.c`.
   Both `esp32dev` and `commissioning` build successfully with a 1 kHz tick.
-  Builds still report the existing 4 MB configured / 2 MB detected flash-size
-  warning; this integration does not change board flash configuration.
-- Validate the assembled sensor and motor together, including error handling
-  and the end-to-end pressure-to-dial response. A successful build or host
-  test does not constitute hardware validation.
+  At that time, PlatformIO's 4 MB board setting conflicted with the 2 MB
+  ESP-IDF configuration. On 2026-12-09 ESPConnect reported 4 MB flash and the
+  ESP-IDF configuration was updated to match.
+- **Software validation (2026-12-09):** All 47 host tests pass, including GPIO
+  failure and I2C cleanup retry cases. Application and scaling line and branch
+  coverage remain 100%.
+- **Assembled-system status:** The 2026-12-09 user-reported acceptance covers
+  startup/homing, pressure-driven motion, tilt retention, tested boat
+  vibration/heel retention, holding current/temperature and startup after
+  power restoration. Detailed measurements, reference calibration and
+  independent marine or thermal qualification remain out of scope.
 
 ## 9. Powered holding for boat use
 

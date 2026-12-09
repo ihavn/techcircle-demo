@@ -317,12 +317,12 @@ remains a record of the earlier bench test, not marine qualification.
   Depending on phase, one or both coils remain energized.
 - Keep the existing ramp, step count, scale and sampling schedule unchanged.
   Commissioning retains standby after successful commands and aborts.
-- Software verification: all 42 host tests pass, with measured 100% line
+- Software verification on 2026-12-08: all 42 host tests passed, with measured 100% line
   and branch coverage on `barometer_scaling.c` and `barometer_app.c`.
   Both firmware environments build successfully. Normal `esp32dev` firmware
   with powered holding was uploaded to COM8 on 2026-12-08 with flash data
-  hashes verified. No subsequent physical holding or thermal test result has
-  been reported; upload does not establish hardware acceptance.
+  hashes verified. Upload proved firmware deployment, not hardware acceptance;
+  the assembled-system acceptance below was reported separately on 2026-12-09.
 - On 2026-12-09, the user reported holding current and equilibrium motor
   temperature measurements as acceptable, and confirmed needle retention
   under gentle tilt and tested vibration/heel conditions. Detailed values,
