@@ -122,7 +122,7 @@ sequenceDiagram
     Main->>Sensor: hal_bme680_init()
     alt Sensor initialization fails
         Sensor-->>Main: Error
-        Note over Main: Log error; do not start sampling
+        Note over Main: Log error and do not start sampling
     else Sensor initialization succeeds
         Sensor-->>Main: ESP_OK
         Main->>App: barometer_app_reset()
@@ -137,7 +137,7 @@ sequenceDiagram
                 App->>Motor: Move 15 CW transitions
                 alt Back-off succeeds
                     Motor-->>App: ESP_OK
-                    Note over App,Motor: Set position to zero; hold final phase
+                    Note over App,Motor: Set position to zero and hold final phase
                 else Back-off fails
                     Motor-->>App: Error
                     Note over App: Position remains unknown
@@ -149,7 +149,7 @@ sequenceDiagram
             App-->>Main: Homing result
         else Stepper initialization fails
             Motor-->>Main: Error
-            Note over Main,App: Log error; position remains unknown
+            Note over Main,App: Log error and leave position unknown
         end
         Main->>Task: Create static sampling task
         alt Task creation fails
@@ -177,19 +177,19 @@ sequenceDiagram
         App->>Sensor: Read pressure
         alt Sensor read fails
             Sensor-->>App: Error
-            Note over App: Keep position; no movement
+            Note over App: Keep position with no movement
         else Sensor read succeeds
             Sensor-->>App: Pressure in hPa
             App->>Scale: Convert pressure to target step
             alt Non-finite pressure
                 Scale-->>App: Invalid argument
-                Note over App: Reject sample; no movement
+                Note over App: Reject sample with no movement
             else Valid pressure
                 Scale-->>App: Clamped target step
                 alt Position unknown
                     Note over App: Inhibit movement
                 else Difference is less than 2 transitions
-                    Note over App,Motor: No movement; retain holding state
+                    Note over App,Motor: No movement and retain holding state
                 else Movement required
                     App->>Motor: Move direction and transition count
                     Motor-->>App: Result and completed transitions
@@ -197,13 +197,13 @@ sequenceDiagram
                     alt Move succeeds
                         Note over Motor: Hold final coil phase
                     else Move fails
-                        Note over App,Motor: Position unknown; standby attempted
+                        Note over App,Motor: Position unknown and standby attempted
                     end
                 end
             end
         end
         App-->>Task: Result
-        Note over Task: Wait for next 2-second slot; skip missed slots
+        Note over Task: Wait for next 2-second slot and skip missed slots
     end
 ```
 
