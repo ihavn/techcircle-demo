@@ -18,6 +18,66 @@ BME680 integration, GPIO pins, TB6612FNG phases, motion ramping and standby.
 
 The ESP-IDF component name `hal` is reserved and must not be used.
 
+## Module diagram
+
+This class-style diagram represents C modules and their dependencies, not
+actual C++ classes. Normal and commissioning firmware select different
+execution paths in `main.c`.
+
+```mermaid
+classDiagram
+    class Main {
+        +app_main()
+        -barometer_sampling_task()
+    }
+    class BarometerApp {
+        +barometer_app_reset()
+        +barometer_app_home()
+        +barometer_app_process_sample()
+        +barometer_app_position_known()
+        +barometer_app_current_step()
+    }
+    class BarometerScaling {
+        +barometer_pressure_to_step()
+    }
+    class BME680HAL {
+        +hal_bme680_init()
+        +hal_bme680_read_pressure()
+    }
+    class StepperHAL {
+        +hal_stepper_init()
+        +hal_stepper_step()
+        +hal_stepper_move()
+        +hal_stepper_sleep()
+    }
+    class CommissioningHAL {
+        +hal_stepper_commissioning_move()
+    }
+    class BoschBME68xDriver
+    class ESPIDF_I2C
+    class ESPIDF_GPIO
+    class FreeRTOS
+    class BME680
+    class TB6612FNG
+    class StepperMotor
+
+    Main ..> BarometerApp : normal operation
+    Main ..> BME680HAL : normal initialization
+    Main ..> StepperHAL : initialization
+    Main ..> CommissioningHAL : commissioning
+    Main ..> FreeRTOS : task and scheduling
+    BarometerApp ..> BarometerScaling : converts pressure
+    BarometerApp ..> BME680HAL : reads pressure
+    BarometerApp ..> StepperHAL : commands motion
+    CommissioningHAL ..> StepperHAL : shared motion logic
+    BME680HAL ..> BoschBME68xDriver : sensor integration
+    BME680HAL ..> ESPIDF_I2C : bus access
+    ESPIDF_I2C ..> BME680 : I2C
+    StepperHAL ..> ESPIDF_GPIO : output control
+    ESPIDF_GPIO ..> TB6612FNG : control signals
+    TB6612FNG ..> StepperMotor : drives coils
+```
+
 ## Public interfaces
 
 The BME680 interface exposes:
@@ -48,6 +108,104 @@ All HAL functions return `esp_err_t`.
 A failed normal move marks position unknown and inhibits further position-based
 movement until successful homing. Sensor read failures do not invalidate an
 otherwise known position.
+
+## Normal startup and homing sequence
+
+```mermaid
+sequenceDiagram
+    participant Main as app_main
+    participant Sensor as BME680 HAL
+    participant App as Barometer app
+    participant Motor as Stepper HAL
+    participant Task as Sampling task
+
+    Main->>Sensor: hal_bme680_init()
+    alt Sensor initialization fails
+        Sensor-->>Main: Error
+        Note over Main: Log error; do not start sampling
+    else Sensor initialization succeeds
+        Sensor-->>Main: ESP_OK
+        Main->>App: barometer_app_reset()
+        Note over App: Position unknown
+        Main->>Motor: hal_stepper_init()
+        alt Stepper initialization succeeds
+            Motor-->>Main: ESP_OK
+            Main->>App: barometer_app_home()
+            App->>Motor: Move 1050 CCW transitions
+            alt Sweep succeeds
+                Motor-->>App: ESP_OK
+                App->>Motor: Move 15 CW transitions
+                alt Back-off succeeds
+                    Motor-->>App: ESP_OK
+                    Note over App,Motor: Set position to zero; hold final phase
+                else Back-off fails
+                    Motor-->>App: Error
+                    Note over App: Position remains unknown
+                end
+            else Sweep fails
+                Motor-->>App: Error
+                Note over App: Position remains unknown
+            end
+            App-->>Main: Homing result
+        else Stepper initialization fails
+            Motor-->>Main: Error
+            Note over Main,App: Log error; position remains unknown
+        end
+        Main->>Task: Create static sampling task
+        alt Task creation fails
+            Main->>Motor: Attempt standby
+            Main->>App: Reset position
+        end
+    end
+```
+
+Homing is open-loop: successful transitions do not verify physical movement or
+stop contact. A reported motion failure attempts standby.
+
+## Normal sampling sequence
+
+```mermaid
+sequenceDiagram
+    participant Task as Sampling task
+    participant App as Barometer app
+    participant Sensor as BME680 HAL
+    participant Scale as Pressure scaling
+    participant Motor as Stepper HAL
+
+    loop Scheduled sampling
+        Task->>App: barometer_app_process_sample()
+        App->>Sensor: Read pressure
+        alt Sensor read fails
+            Sensor-->>App: Error
+            Note over App: Keep position; no movement
+        else Sensor read succeeds
+            Sensor-->>App: Pressure in hPa
+            App->>Scale: Convert pressure to target step
+            alt Non-finite pressure
+                Scale-->>App: Invalid argument
+                Note over App: Reject sample; no movement
+            else Valid pressure
+                Scale-->>App: Clamped target step
+                alt Position unknown
+                    Note over App: Inhibit movement
+                else Difference is less than 2 transitions
+                    Note over App,Motor: No movement; retain holding state
+                else Movement required
+                    App->>Motor: Move direction and transition count
+                    Motor-->>App: Result and completed transitions
+                    Note over App: Update tracked position by completed transitions
+                    alt Move succeeds
+                        Note over Motor: Hold final coil phase
+                    else Move fails
+                        Note over App,Motor: Position unknown; standby attempted
+                    end
+                end
+            end
+        end
+        App-->>Task: Result
+        Note over Task: Wait for next 2-second slot; skip missed slots
+    end
+```
 
 ## Normal motion and holding
 
