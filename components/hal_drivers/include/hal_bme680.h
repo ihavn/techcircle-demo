@@ -10,6 +10,11 @@ extern "C" {
 #endif
 
 /**
+ * @file hal_bme680.h
+ * @brief Hardware abstraction interface for the BME680 pressure sensor.
+ */
+
+/**
  * @brief Initialize the BME680 pressure sensor.
  *
  * Sets up the I2C bus, probes the sensor, and applies the project

@@ -10,6 +10,11 @@ extern "C" {
 #endif
 
 /**
+ * @file hal_stepper.h
+ * @brief Hardware abstraction interface for the TB6612FNG stepper driver.
+ */
+
+/**
  * @brief Initialize the TB6612FNG stepper driver outputs.
  *
  * Initializes the outputs in standby in both firmware environments.
@@ -49,6 +54,11 @@ esp_err_t hal_stepper_step(int8_t direction);
  * Invalid arguments or an uninitialized driver leave the outputs unchanged.
  * Continuous holding current, temperature and vibration resistance require
  * hardware validation; there is no automatic thermal cutoff.
+ *
+ * @param[in] direction +1 for clockwise or -1 for counterclockwise on the
+ *            bench-accepted wiring.
+ * @param[in] steps Number of step transitions to execute.
+ * @param[out] completed_steps Number of transitions successfully issued.
  *
  * @return ESP_ERR_INVALID_ARG for invalid direction, zero steps or null output,
  *         ESP_ERR_INVALID_STATE before initialization, otherwise a driver result.
